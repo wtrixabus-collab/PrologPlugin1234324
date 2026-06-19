@@ -11,6 +11,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.*;
+import com.comphenix.protocol.events.PacketAdapter;
+import com.comphenix.protocol.events.PacketEvent;
+import com.comphenix.protocol.events.ListenerPriority;
 
 /**
  * Все изменения мира — локально через ProtocolLib.
@@ -28,9 +31,61 @@ public class PacketManager {
 
     private int fakeEntityIdCounter = 100000; // уникальные ID для фейк-сущностей
 
+
+    // Кастомные имена сущностей: UUID игрока -> (Entity ID -> Имя)
+    private final Map<UUID, Map<Integer, String>> customNames = new HashMap<>();
+
     public PacketManager(PrologPlugin plugin) {
         this.plugin = plugin;
         this.pm = ProtocolLibrary.getProtocolManager();
+
+        // Перехватываем пакеты метаданных, чтобы подменять имя при спавне/обновлении
+        pm.addPacketListener(new PacketAdapter(plugin, ListenerPriority.NORMAL, PacketType.Play.Server.ENTITY_METADATA) {
+            @Override
+            public void onPacketSending(PacketEvent event) {
+                Player player = event.getPlayer();
+                Map<Integer, String> names = customNames.get(player.getUniqueId());
+                if (names == null || names.isEmpty()) return;
+
+                int entityId = event.getPacket().getIntegers().read(0);
+                if (names.containsKey(entityId)) {
+                    String customName = names.get(entityId);
+                    
+                    // Клонируем пакет, чтобы не изменить его для всех
+                    PacketContainer cloned = event.getPacket().deepClone();
+                    List<WrappedDataValue> originalDataValues = cloned.getDataValueCollectionModifier().read(0);
+                    List<WrappedDataValue> dataValues = new ArrayList<>(originalDataValues);
+                    
+                    boolean foundName = false;
+                    boolean foundVisible = false;
+                    
+                    for (int i = 0; i < dataValues.size(); i++) {
+                        WrappedDataValue value = dataValues.get(i);
+                        if (value.getIndex() == 2) {
+                            WrappedChatComponent component = WrappedChatComponent.fromText(customName);
+                            // Создаем новый WrappedDataValue, так как сеттер может быть недоступен
+                            dataValues.set(i, new WrappedDataValue(2, WrappedDataWatcher.Registry.getChatComponentSerializer(true), Optional.of(component.getHandle())));
+                            foundName = true;
+                        } else if (value.getIndex() == 3) {
+                            dataValues.set(i, new WrappedDataValue(3, WrappedDataWatcher.Registry.get(Boolean.class), true));
+                            foundVisible = true;
+                        }
+                    }
+                    
+                    // Если их изначально не было в метадате (например, NPC без имени), добавляем
+                    if (!foundName) {
+                        WrappedChatComponent component = WrappedChatComponent.fromText(customName);
+                        dataValues.add(new WrappedDataValue(2, WrappedDataWatcher.Registry.getChatComponentSerializer(true), Optional.of(component.getHandle())));
+                    }
+                    if (!foundVisible) {
+                        dataValues.add(new WrappedDataValue(3, WrappedDataWatcher.Registry.get(Boolean.class), true));
+                    }
+                    
+                    cloned.getDataValueCollectionModifier().write(0, dataValues);
+                    event.setPacket(cloned);
+                }
+            }
+        });
     }
 
     // ==============================
@@ -105,8 +160,10 @@ public class PacketManager {
     //   Только этот игрок видит новое имя
     // ==============================
     public void setEntityNameLocal(Player player, Entity entity, String name) {
+        customNames.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>()).put(entity.getEntityId(), name);
         try {
             PacketContainer packet = pm.createPacket(PacketType.Play.Server.ENTITY_METADATA);
+
             packet.getIntegers().write(0, entity.getEntityId());
 
             List<WrappedDataValue> dataValues = new ArrayList<>();
@@ -157,6 +214,7 @@ public class PacketManager {
     //   ОЧИСТКА ПРИ ВЫХОДЕ / СТОПЕ
     // ==============================
     public void cleanupPlayer(Player player) {
+        customNames.remove(player.getUniqueId());
         restoreAllBlocks(player);
         hiddenBlocks.remove(player.getUniqueId());
         fakeEntities.remove(player.getUniqueId());

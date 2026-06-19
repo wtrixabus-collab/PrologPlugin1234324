@@ -619,6 +619,16 @@ public class ExploreManager {
         p.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(text));
     }
 
+    public Block getDigChestBlock() {
+        Location digLoc = getObjectLocation("dig");
+        if (digLoc == null) return null;
+        return findChest(digLoc.getBlock());
+    }
+
+    public Location getDigLocation() {
+        return getObjectLocation("dig");
+    }
+
     public boolean isInExplore(UUID uuid)       { return inExplore.contains(uuid); }
     public boolean isExploreComplete(UUID uuid) { return exploreComplete.contains(uuid); }
     public boolean isThinking(UUID uuid)        { return thinkingLock.contains(uuid); }

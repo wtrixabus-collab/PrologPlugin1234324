@@ -158,6 +158,32 @@ public class PrologListener implements Listener {
         UUID uuid = player.getUniqueId();
         ExploreManager em = plugin.getExploreManager();
 
+        // Обработка клика по сундуку под дерном
+        if (em.isDigComplete(uuid) && !em.hasPickaxe(uuid) && event.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            org.bukkit.block.Block clicked = event.getClickedBlock();
+            Location digLoc = em.getDigLocation();
+            if (clicked != null && digLoc != null) {
+                // Если кликнул по дерну (который локально воздух) или по самому сундуку
+                if ((clicked.getX() == digLoc.getBlockX() && clicked.getY() == digLoc.getBlockY() && clicked.getZ() == digLoc.getBlockZ()) ||
+                    (clicked.getType() == Material.CHEST)) {
+                    event.setCancelled(true);
+                    
+                    // Повторно отправляем локальный пакет воздуха, чтобы дерн не возвращался
+                    plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                        plugin.getPacketManager().setBlockLocal(player, digLoc, Material.AIR);
+                    }, 1L);
+
+                    // Открываем сундук принудительно
+                    org.bukkit.block.Block chestBlock = em.getDigChestBlock();
+                    if (chestBlock != null && chestBlock.getState() instanceof org.bukkit.block.Chest) {
+                        org.bukkit.block.Chest chest = (org.bukkit.block.Chest) chestBlock.getState();
+                        player.openInventory(chest.getInventory());
+                    }
+                    return;
+                }
+            }
+        }
+
         if (!em.isInExplore(uuid)) return;
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK
                 && event.getAction() != Action.RIGHT_CLICK_AIR) return;
