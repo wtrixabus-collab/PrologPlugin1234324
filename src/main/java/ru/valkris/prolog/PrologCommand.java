@@ -1,0 +1,200 @@
+package ru.valkris.prolog;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffectType;
+
+public class PrologCommand implements CommandExecutor {
+
+    private final PrologPlugin plugin;
+
+    public PrologCommand(PrologPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+
+        if (!sender.hasPermission("valkris.admin")) {
+            sender.sendMessage(ChatColor.RED + "❌ У тебя нет прав на эту команду!");
+            return true;
+        }
+
+        // ==============================
+        //   /setobject <lantern|skull>
+        // ==============================
+        if (command.getName().equalsIgnoreCase("setobject")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(ChatColor.RED + "Только для игроков!");
+                return true;
+            }
+            if (args.length == 0) {
+                sender.sendMessage(ChatColor.RED + "Использование: /setobject <lantern|skull>");
+                return true;
+            }
+            String obj = args[0].toLowerCase();
+            if (!obj.equals("lantern") && !obj.equals("skull")
+                    && !obj.equals("dig") && !obj.equals("chest")) {
+                sender.sendMessage(ChatColor.RED + "Допустимые объекты: lantern, skull, dig, chest");
+                return true;
+            }
+
+            Player p = (Player) sender;
+
+            // Raycast — берём блок на который смотрит игрок (до 10 блоков)
+            org.bukkit.block.Block target = p.getTargetBlockExact(10);
+            org.bukkit.Location loc;
+
+            if (target != null) {
+                // Используем центр блока на который смотришь
+                loc = target.getLocation().add(0.5, 0, 0.5);
+                sender.sendMessage(ChatColor.GRAY + "Цель: блок " + target.getType()
+                        + " X:" + target.getX() + " Y:" + target.getY() + " Z:" + target.getZ());
+            } else {
+                // Если ни в что не смотришь — берём позицию игрока
+                loc = p.getLocation();
+                sender.sendMessage(ChatColor.GRAY + "Блок не найден, используются твои координаты.");
+            }
+
+            // Сохраняем ЦЕЛЫЕ координаты блока (getBlockX — всегда int)
+            plugin.getConfig().set("objects." + obj + ".world", loc.getWorld().getName());
+            plugin.getConfig().set("objects." + obj + ".x", (double) loc.getBlockX());
+            plugin.getConfig().set("objects." + obj + ".y", (double) loc.getBlockY());
+            plugin.getConfig().set("objects." + obj + ".z", (double) loc.getBlockZ());
+            plugin.saveConfig();
+
+            String name = obj.equals("lantern") ? "Фонарь"
+                    : obj.equals("skull")   ? "Останки"
+                    : obj.equals("dig")     ? "Верхний блок дёрна"
+                    : "Сундук с киркой";
+            sender.sendMessage(ChatColor.GREEN + "✔ " + name + " установлен!");
+            sender.sendMessage(ChatColor.GRAY + "Блок: X:" + loc.getBlockX()
+                    + " Y:" + loc.getBlockY() + " Z:" + loc.getBlockZ());
+            return true;
+        }
+
+        // ==============================
+        //   /prolog <sub> [игрок]
+        // ==============================
+        if (args.length == 0) {
+            sendHelp(sender);
+            return true;
+        }
+
+        String sub = args[0].toLowerCase();
+
+        switch (sub) {
+
+            case "start": {
+                Player target = getTarget(sender, args);
+                if (target == null) return true;
+                plugin.getPrologManager().resetProlog(target.getUniqueId());
+                plugin.getExploreManager().cleanupPlayer(target.getUniqueId());
+                plugin.getPrologManager().startProlog(target);
+                sender.sendMessage(ChatColor.GREEN + "✔ Пролог запущен для " + target.getName());
+                return true;
+            }
+
+            case "stop": {
+                Player target = getTarget(sender, args);
+                if (target == null) return true;
+                clearEffects(target);
+                plugin.getPrologManager().resetProlog(target.getUniqueId());
+                plugin.getDialogManager().removePlayer(target.getUniqueId());
+                plugin.getExploreManager().cleanupPlayer(target.getUniqueId());
+                // Восстанавливаем дёрн локально для игрока
+                plugin.getExploreManager().restoreDirt(target);
+                // Очищаем все локальные пакеты
+                plugin.getPacketManager().cleanupPlayer(target);
+                target.setGameMode(GameMode.SURVIVAL);
+                sender.sendMessage(ChatColor.RED + "⏹ Пролог остановлен для " + target.getName());
+                target.sendMessage(ChatColor.RED + "⏹ Администратор остановил твой пролог.");
+                return true;
+            }
+
+            case "reset": {
+                Player target = getTarget(sender, args);
+                if (target == null) return true;
+                clearEffects(target);
+                plugin.getPrologManager().resetProlog(target.getUniqueId());
+                plugin.getDialogManager().removePlayer(target.getUniqueId());
+                plugin.getExploreManager().cleanupPlayer(target.getUniqueId());
+                sender.sendMessage(ChatColor.YELLOW + "↺ Пролог сброшен для " + target.getName());
+                target.sendMessage(ChatColor.YELLOW + "Твой пролог был сброшен. Зайди снова чтобы начать.");
+                return true;
+            }
+
+            case "raskopki": {
+                Player target = getTarget(sender, args);
+                if (target == null) return true;
+
+                // Сбрасываем всё
+                clearEffects(target);
+                plugin.getPrologManager().resetProlog(target.getUniqueId());
+                plugin.getDialogManager().removePlayer(target.getUniqueId());
+                plugin.getExploreManager().cleanupPlayer(target.getUniqueId());
+
+                // Помечаем как завершившего пролог (чтобы не запустился снова)
+                plugin.getPrologManager().forceComplete(target.getUniqueId());
+
+                // Телепортируем к месту раскопки
+                String worldName = plugin.getConfig().getString("objects.dig.world", "world");
+                org.bukkit.World world = org.bukkit.Bukkit.getWorld(worldName);
+                if (world == null) {
+                    sender.sendMessage(ChatColor.RED + "Мир не найден! Сначала сделай /setobject dig");
+                    return true;
+                }
+                double x = plugin.getConfig().getDouble("objects.dig.x");
+                double y = plugin.getConfig().getDouble("objects.dig.y");
+                double z = plugin.getConfig().getDouble("objects.dig.z");
+                target.teleport(new org.bukkit.Location(world, x + 0.5, y + 1, z + 0.5));
+                target.setGameMode(org.bukkit.GameMode.SURVIVAL);
+
+                // Запускаем квест раскопки
+                plugin.getExploreManager().startDigQuest(target);
+
+                sender.sendMessage(ChatColor.GREEN + "✔ " + target.getName() + " → квест раскопки!");
+                target.sendMessage(ChatColor.GOLD + "[ Пролог пропущен — раскопай останки ]");
+                return true;
+            }
+
+            default:
+                sendHelp(sender);
+                return true;
+        }
+    }
+
+    private void sendHelp(CommandSender sender) {
+        sender.sendMessage(ChatColor.DARK_PURPLE + "━━━ Valkris Prolog ━━━");
+        sender.sendMessage(ChatColor.AQUA   + "/prolog start "  + ChatColor.GRAY + "[игрок] — запустить пролог");
+        sender.sendMessage(ChatColor.RED    + "/prolog stop "   + ChatColor.GRAY + "[игрок] — остановить пролог");
+        sender.sendMessage(ChatColor.YELLOW + "/prolog reset "  + ChatColor.GRAY + "[игрок] — сбросить прогресс");
+        sender.sendMessage(ChatColor.GREEN  + "/setobject <lantern|skull|dig|chest> " + ChatColor.GRAY + "— установить объект");
+        sender.sendMessage(ChatColor.LIGHT_PURPLE + "/prolog raskopki " + ChatColor.GRAY + "[игрок] — скип к раскопкам");
+    }
+
+    private Player getTarget(CommandSender sender, String[] args) {
+        if (args.length >= 2) {
+            Player t = Bukkit.getPlayer(args[1]);
+            if (t == null) sender.sendMessage(ChatColor.RED + "Игрок " + args[1] + " не найден!");
+            return t;
+        } else if (sender instanceof Player) {
+            return (Player) sender;
+        } else {
+            sender.sendMessage(ChatColor.RED + "Укажи имя игрока!");
+            return null;
+        }
+    }
+
+    private void clearEffects(Player p) {
+        p.removePotionEffect(PotionEffectType.BLINDNESS);
+        p.removePotionEffect(PotionEffectType.SLOW);
+        p.removePotionEffect(PotionEffectType.JUMP);
+        p.removePotionEffect(PotionEffectType.CONFUSION);
+    }
+}

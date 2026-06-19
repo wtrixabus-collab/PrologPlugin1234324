@@ -1,0 +1,268 @@
+package ru.valkris.prolog;
+
+import net.citizensnpcs.api.event.NPCRightClickEvent;
+import net.citizensnpcs.api.npc.NPC;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.player.*;
+
+import java.util.UUID;
+
+public class PrologListener implements Listener {
+
+    private final PrologPlugin plugin;
+
+    public PrologListener(PrologPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    // ==============================
+    //   ВХОД НА СЕРВЕР
+    // ==============================
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (!plugin.getPrologManager().hasCompleted(player.getUniqueId())) {
+            plugin.getServer().getScheduler().runTaskLater(plugin,
+                    () -> plugin.getPrologManager().startProlog(player), 40L);
+        }
+    }
+
+    // ==============================
+    //   ЕДИНЫЙ ОБРАБОТЧИК ДВИЖЕНИЯ
+    //   Один метод — нет конфликтов между двумя EventHandler
+    //   Приоритет HIGHEST — срабатывает первым
+    // ==============================
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        PrologManager pm = plugin.getPrologManager();
+
+        if (!pm.isInProlog(uuid)) return;
+
+        Location from = event.getFrom();
+        Location to   = event.getTo();
+        if (to == null) return;
+
+        boolean movedXZ = from.getBlockX() != to.getBlockX()
+                || from.getBlockZ() != to.getBlockZ();
+        boolean movedY  = to.getY() > from.getY() + 0.05;
+
+        // 1. Проверяем прыжок (встать) — только если canStand
+        if (movedY && pm.canStand(uuid)) {
+            pm.onPlayerJump(player);
+            // После прыжка — блокируем XZ движение (камера ещё не закончила)
+            if (movedXZ) {
+                Location blocked = from.clone();
+                blocked.setYaw(to.getYaw());
+                blocked.setPitch(to.getPitch());
+                event.setTo(blocked);
+            }
+            return;
+        }
+
+        // 2. Блокируем XZ движение если нужно
+        if (pm.shouldBlockMovement(player)) {
+            if (movedXZ || (to.getY() < from.getY() - 0.1)) {
+                Location blocked = from.clone();
+                blocked.setYaw(to.getYaw());
+                blocked.setPitch(to.getPitch());
+                event.setTo(blocked);
+            }
+        }
+    }
+
+    // ==============================
+    //   ПКМ ПО NPC
+    // ==============================
+    @EventHandler
+    public void onNPCRightClick(NPCRightClickEvent event) {
+        Player player = event.getClicker();
+        UUID uuid = player.getUniqueId();
+        PrologManager pm = plugin.getPrologManager();
+        ExploreManager em = plugin.getExploreManager();
+        NPC npc = event.getNPC();
+
+        int strangerId = plugin.getConfig().getInt("npc.stranger_id", 1);
+        int elderId    = plugin.getConfig().getInt("npc.elder_id", 2);
+
+        // Фаза пролога — но только если НЕ в фазе осмотра
+        if (pm.isInProlog(uuid) && !pm.isInDialog(uuid) && !em.isInExplore(uuid) && !em.isExploreComplete(uuid)) {
+            if (npc.getId() == strangerId)   pm.startNPCDialog(player, "stranger");
+            else if (npc.getId() == elderId) pm.startNPCDialog(player, "elder");
+            return;
+        }
+
+        // Фаза кирки — вернулся к Старейшине с киркой
+        if (em.hasPickaxe(uuid) && npc.getId() == elderId) {
+            em.cleanupPlayer(uuid);
+            plugin.getPrologManager().startPickaxeElderDialog(player);
+            return;
+        }
+
+        // Фаза осмотра — только Старейшина
+        if ((em.isInExplore(uuid) || em.isExploreComplete(uuid)) && npc.getId() == elderId) {
+            if (!em.isExploreComplete(uuid)) {
+                // Осмотр ещё не завершён
+                player.sendMessage(org.bukkit.ChatColor.GRAY.toString()
+                        + org.bukkit.ChatColor.ITALIC
+                        + "* Сначала осмотри лагерь... *");
+                return;
+            }
+            // Осмотр завершён — финальный диалог
+            em.cleanupPlayer(uuid);
+            pm.startFinalElderDialog(player);
+        }
+    }
+
+    // ==============================
+    //   ВЫПИТО ЗЕЛЬЕ
+    // ==============================
+    @EventHandler
+    public void onConsume(PlayerItemConsumeEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        PrologManager pm = plugin.getPrologManager();
+
+        if (!pm.isInProlog(uuid) || !pm.isWaitingPotion(uuid)) return;
+        if (event.getItem().getType() != Material.POTION) return;
+
+        plugin.getServer().getScheduler().runTaskLater(plugin,
+                () -> pm.onPotionDrank(player), 5L);
+    }
+
+    // ==============================
+    //   ОСМОТР ОБЪЕКТОВ (ПКМ рядом с фонарём/черепом)
+    // ==============================
+    @EventHandler
+    public void onInteract(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        ExploreManager em = plugin.getExploreManager();
+
+        if (!em.isInExplore(uuid)) return;
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK
+                && event.getAction() != Action.RIGHT_CLICK_AIR) return;
+
+        // Проверяем близость к объекту
+        String obj = em.getNearbyObject(player.getLocation());
+        if (obj == null) return;
+
+        event.setCancelled(true);
+        em.tryInteract(player, obj);
+    }
+
+    // ==============================
+    //   НПС СТАРЕЙШИНА В ФАЗЕ ОСМОТРА
+    //   Если осмотр не завершён — нельзя говорить
+    // ==============================
+    // (обработка в onNPCRightClick ниже)
+
+    // ==============================
+    //   БЛОКИРОВКА ЛОМКИ В ПРОЛОГЕ
+    // ==============================
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBlockBreak(BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        PrologManager pm = plugin.getPrologManager();
+        ExploreManager em = plugin.getExploreManager();
+
+        // Квест раскопки — блок уже убирается в onBlockDamage, здесь только отменяем
+        if (em.isInDigQuest(uuid)) {
+            event.setCancelled(true);
+            return;
+        }
+
+        // В прологе — запрещаем всё остальное
+        if (pm.isInProlog(uuid)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ==============================
+    //   КОПАНИЕ ДЁРНА — МГНОВЕННО РУКОЙ
+    // ==============================
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBlockDamage(BlockDamageEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        PrologManager pm = plugin.getPrologManager();
+        ExploreManager em = plugin.getExploreManager();
+
+        // Квест раскопки — не зависит от isInProlog!
+        if (em.isInDigQuest(uuid)) {
+            em.onDirtDamage(player, event.getBlock());
+            event.setCancelled(true);
+            return;
+        }
+
+        // В прологе — блокируем все анимации копания
+        if (pm.isInProlog(uuid)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ==============================
+    //   ОТКРЫТИЕ СУНДУКА — ВЫДАЁМ КИРКУ
+    // ==============================
+    @EventHandler
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        if (!(event.getPlayer() instanceof Player)) return;
+        Player player = (Player) event.getPlayer();
+        if (event.getInventory().getType() != InventoryType.CHEST) return;
+        plugin.getExploreManager().onChestOpen(player);
+    }
+
+    // ==============================
+    //   ЧАТ — ДИАЛОГ
+    // ==============================
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onChat(AsyncPlayerChatEvent event) {
+        Player player = event.getPlayer();
+        if (!plugin.getDialogManager().isWaitingForChoice(player.getUniqueId())) return;
+        event.setCancelled(true);
+        String msg = event.getMessage().trim();
+        plugin.getServer().getScheduler().runTask(plugin,
+                () -> plugin.getDialogManager().handleChoice(player, msg));
+    }
+
+    // ==============================
+    //   БЛОКИРОВКА УРОНА И ГОЛОДА
+    // ==============================
+    @EventHandler
+    public void onDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player)) return;
+        if (plugin.getPrologManager().isInProlog(((Player) event.getEntity()).getUniqueId()))
+            event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onHunger(FoodLevelChangeEvent event) {
+        if (!(event.getEntity() instanceof Player)) return;
+        if (plugin.getPrologManager().isInProlog(((Player) event.getEntity()).getUniqueId()))
+            event.setCancelled(true);
+    }
+
+    // ==============================
+    //   ВЫХОД
+    // ==============================
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        plugin.getDialogManager().removePlayer(player.getUniqueId());
+        plugin.getPacketManager().cleanupPlayer(player);
+    }
+}

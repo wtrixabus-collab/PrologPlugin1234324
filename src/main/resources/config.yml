@@ -1,0 +1,43 @@
+# ==============================
+#   Valkris Prolog - Config
+# ==============================
+
+spawn:
+  world: world
+  x: 0.5
+  y: 64.0
+  z: 0.5
+  yaw: 0.0
+  pitch: 0.0
+
+# ID Citizens НПС
+npc:
+  stranger_id: 1
+  elder_id: 2
+
+# Координаты объектов (команда /setobject <тип>)
+objects:
+  lantern:
+    world: world
+    x: 0.0
+    y: 64.0
+    z: 0.0
+  skull:
+    world: world
+    x: 0.0
+    y: 64.0
+    z: 0.0
+  # Верхний блок дёрна (два блока дёрна, этот — самый верхний)
+  dig:
+    world: world
+    x: 0.0
+    y: 64.0
+    z: 0.0
+  # Сундук под дёрном
+  chest:
+    world: world
+    x: 0.0
+    y: 64.0
+    z: 0.0
+
+interact_radius: 2.5

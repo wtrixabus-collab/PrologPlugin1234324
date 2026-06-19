@@ -1,0 +1,978 @@
+package ru.valkris.prolog;
+
+import net.citizensnpcs.api.CitizensAPI;
+import net.citizensnpcs.api.npc.NPC;
+import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.TextComponent;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionData;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionType;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.*;
+
+public class PrologManager {
+
+    private final PrologPlugin plugin;
+
+    private final Set<UUID> inProlog        = new HashSet<>();
+    private final Set<UUID> completedProlog = new HashSet<>();
+    private final Set<UUID> canStand        = new HashSet<>();
+    private final Set<UUID> freeMove        = new HashSet<>();
+    private final Set<UUID> cameraLock      = new HashSet<>(); // камера крутится — движение заблокировано
+    private final Set<UUID> inDialog        = new HashSet<>();
+    private final Set<UUID> metStranger     = new HashSet<>();
+    private final Set<UUID> hasNausea       = new HashSet<>();
+    private final Set<UUID> waitingPotion   = new HashSet<>();
+
+    private final Map<UUID, ArmorStand>  arrowStands  = new HashMap<>();
+    private final Map<UUID, BukkitTask>  potionTimers = new HashMap<>();
+
+    public PrologManager(PrologPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    // ==============================
+    //   ЗАПУСК ПРОЛОГА
+    // ==============================
+    public void startProlog(Player player) {
+        UUID uuid = player.getUniqueId();
+        inProlog.add(uuid);
+        canStand.remove(uuid);
+        freeMove.remove(uuid);
+
+        World world = Bukkit.getWorld(plugin.getConfig().getString("spawn.world", "world"));
+        double x  = plugin.getConfig().getDouble("spawn.x");
+        double y  = plugin.getConfig().getDouble("spawn.y");
+        double z  = plugin.getConfig().getDouble("spawn.z");
+        float yaw = (float) plugin.getConfig().getDouble("spawn.yaw");
+
+        player.teleport(new Location(world, x, y, z, yaw, 0f));
+        player.setGameMode(GameMode.ADVENTURE);
+
+        // Полная заморозка — всё заблокировано
+        player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS,  999999, 1,   false, false));
+        player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW,       999999, 255, false, false));
+        player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP,       999999, 128, false, false));
+
+        // Fake sleep — выглядит как настоящее лежание
+        new BukkitRunnable() {
+            @Override public void run() {
+                if (!player.isOnline()) return;
+                fakeSleep(player);
+            }
+        }.runTaskLater(plugin, 2L);
+
+        player.sendTitle(
+                ChatColor.DARK_PURPLE + "Глава 1",
+                ChatColor.GRAY        + "Пробуждение",
+                40, 80, 40
+        );
+        player.playSound(player.getLocation(), Sound.AMBIENT_CAVE, 0.5f, 0.8f);
+
+        startWakeUpSequence(player);
+    }
+
+    // ==============================
+    //   FAKE SLEEP (выглядит как кровать)
+    //   Через NMS — отправляем пакет EntityMetadata со sleeping позой
+    // ==============================
+    private void fakeSleep(Player player) {
+        try {
+            // Получаем handle (NMS EntityPlayer)
+            Object nmsPlayer = player.getClass().getMethod("getHandle").invoke(player);
+
+            // Устанавливаем sleeping position через NMS
+            // Это заставляет клиент рендерить позу лежания
+            Class<?> blockPosClass = Class.forName("net.minecraft.core.BlockPos");
+            Object blockPos = blockPosClass.getConstructor(int.class, int.class, int.class)
+                    .newInstance(
+                            player.getLocation().getBlockX(),
+                            player.getLocation().getBlockY(),
+                            player.getLocation().getBlockZ()
+                    );
+
+            // setSleepingPos
+            Method setSleeping = nmsPlayer.getClass().getMethod("setSleepingPos",
+                    Class.forName("net.minecraft.core.BlockPos"));
+            setSleeping.invoke(nmsPlayer, blockPos);
+
+            // Отправляем пакет обновления метаданных всем игрокам в радиусе
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                online.hidePlayer(plugin, player);
+                online.showPlayer(plugin, player);
+            }
+        } catch (Exception e) {
+            // Если NMS не работает — используем pitch как запасной вариант
+            plugin.getLogger().warning("FakeSleep NMS failed, using pitch fallback: " + e.getMessage());
+            Location loc = player.getLocation().clone();
+            loc.setPitch(80f);
+            player.teleport(loc);
+        }
+    }
+
+    private void stopFakeSleep(Player player) {
+        try {
+            Object nmsPlayer = player.getClass().getMethod("getHandle").invoke(player);
+            Method clearSleeping = nmsPlayer.getClass().getMethod("clearSleepingPos");
+            clearSleeping.invoke(nmsPlayer);
+
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                online.hidePlayer(plugin, player);
+                online.showPlayer(plugin, player);
+            }
+        } catch (Exception e) {
+            plugin.getLogger().warning("StopFakeSleep NMS failed: " + e.getMessage());
+        }
+    }
+
+    // ==============================
+    //   МОНОЛОГ ПРОБУЖДЕНИЯ
+    // ==============================
+    private void startWakeUpSequence(Player player) {
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        sendThought(player, "У-у-у... что за...");
+                        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.3f, 0.7f);
+                        break;
+                    case 1:
+                        sendThought(player, "Аааа... голова...");
+                        break;
+                    case 2:
+                        sendThought(player, "Где я? Что происходит...");
+                        break;
+                    case 3:
+                        sendThought(player, "Почему так темно? Я вообще живой?");
+                        break;
+                    case 4:
+                        player.removePotionEffect(PotionEffectType.BLINDNESS);
+                        player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 0.5f, 1.2f);
+                        sendThought(player, "Глаза... начинают привыкать...");
+                        break;
+                    case 5:
+                        sendThought(player, "Это что... лагерь какой-то?");
+                        break;
+                    case 6:
+                        // Разрешаем ТОЛЬКО прыжок (встать) — движение ещё заблокировано
+                        player.removePotionEffect(PotionEffectType.JUMP);
+                        // Slow остаётся — движение заблокировано
+                        canStand.add(player.getUniqueId());
+                        sendThought(player, "Надо подняться...");
+                        startStandBar(player);
+                        cancel();
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 60L, 70L);
+    }
+
+    // ==============================
+    //   БАР "НАЖМИ ПРОБЕЛ"
+    // ==============================
+    private void startStandBar(Player player) {
+        new BukkitRunnable() {
+            @Override public void run() {
+                if (!player.isOnline())                        { cancel(); return; }
+                if (!canStand.contains(player.getUniqueId()))  { cancel(); return; }
+                if (!inProlog.contains(player.getUniqueId()))  { cancel(); return; }
+                sendBar(player, ChatColor.YELLOW + "[ Нажмите ПРОБЕЛ чтобы встать ]");
+            }
+        }.runTaskTimer(plugin, 0L, 20L);
+    }
+
+    // ==============================
+    //   БЛОКИРОВКА ДВИЖЕНИЯ
+    //   Блокируем пока не freeMove
+    // ==============================
+    public boolean shouldBlockMovement(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (!inProlog.contains(uuid)) return false;
+        // Блокируем в трёх случаях:
+        // 1. Ещё не встал (нет freeMove)
+        // 2. Камера крутится (cameraLock)
+        // 3. В диалоге (inDialog) — SLOW эффект + Event блокировка
+        if (!freeMove.contains(uuid)) return true;
+        if (cameraLock.contains(uuid)) return true;
+        if (inDialog.contains(uuid)) return true;
+        return false;
+    }
+
+    // ==============================
+    //   ИГРОК ВСТАЁТ (прыжок)
+    // ==============================
+    public void onPlayerJump(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (!canStand.contains(uuid)) return;
+        canStand.remove(uuid);
+
+        // Останавливаем fake sleep
+        stopFakeSleep(player);
+
+        // НЕ убираем SLOW здесь! Движение блокируется через shouldBlockMovement
+        // SLOW убирается только когда freeMove добавляется в showNpcHint
+
+        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.4f, 1.5f);
+        sendBar(player, "");
+        sendThought(player, "Встал... голова кружится...");
+
+        // Сразу поворачиваем к незнакомцу
+        new BukkitRunnable() {
+            @Override public void run() {
+                if (!player.isOnline()) return;
+                smoothLookAtNpc(player, "stranger");
+            }
+        }.runTaskLater(plugin, 5L);
+    }
+
+    // ==============================
+    //   ПЛАВНЫЙ ПОВОРОТ К NPC через ProtocolLib
+    //   Камера крутится только к Незнакомцу (stranger)
+    //   К Старейшине камера НЕ крутится — сразу даём подсказку
+    // ==============================
+    private void smoothLookAtNpc(Player player, String role) {
+        UUID uuid = player.getUniqueId();
+
+        // К старейшине — без анимации камеры, просто подсказка
+        if (role.equals("elder")) {
+            freeMove.add(uuid);
+            player.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOW);
+            startNpcBar(player, role);
+            return;
+        }
+
+        // К незнакомцу — находим NPC
+        int npcId = plugin.getConfig().getInt("npc.stranger_id", 1);
+        NPC npc = CitizensAPI.getNPCRegistry().getById(npcId);
+        if (npc == null || !npc.isSpawned()) {
+            plugin.getLogger().warning("NPC stranger id=" + npcId + " не найден! Проверь config.yml");
+            freeMove.add(uuid);
+            player.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOW);
+            startNpcBar(player, role);
+            return;
+        }
+
+        // Блокируем движение на время анимации
+        cameraLock.add(uuid);
+
+        // Считаем целевые углы
+        Location npcLoc    = npc.getEntity().getLocation().add(0, 1.0, 0);
+        float[]  angles    = CameraUtil.calcAngles(player.getLocation(), npcLoc);
+        float    targetYaw = angles[0];
+        float    targetPitch = angles[1];
+
+        // 50 тиков = 2.5 секунды через ProtocolLib
+        plugin.getCameraUtil().smoothRotate(player, targetYaw, targetPitch, 50, () -> {
+            // Камера закончила — снимаем блокировку
+            cameraLock.remove(uuid);
+            spawnArrow(player, npc);
+            showNpcHint(player, role);
+        });
+    }
+
+    // ==============================
+    //   СТРЕЛКА + GLOW НАД NPC
+    // ==============================
+    private void spawnArrow(Player player, NPC npc) {
+        Location loc  = npc.getEntity().getLocation().add(0, 2.6, 0);
+        npc.getEntity().setGlowing(true);
+
+        ArmorStand stand = (ArmorStand) loc.getWorld().spawnEntity(loc, EntityType.ARMOR_STAND);
+        stand.setVisible(false);
+        stand.setGravity(false);
+        stand.setCustomName(ChatColor.YELLOW + "▼");
+        stand.setCustomNameVisible(true);
+        stand.setSmall(true);
+        stand.setMarker(true);
+        stand.setInvulnerable(true);
+
+        arrowStands.put(player.getUniqueId(), stand);
+
+        new BukkitRunnable() {
+            double angle = 0;
+            @Override public void run() {
+                if (!player.isOnline() || inDialog.contains(player.getUniqueId())) {
+                    npc.getEntity().setGlowing(false);
+                    stand.remove();
+                    arrowStands.remove(player.getUniqueId());
+                    cancel();
+                    return;
+                }
+                angle += 0.06;
+                stand.teleport(npc.getEntity().getLocation().add(0, 2.6 + Math.sin(angle) * 0.12, 0));
+            }
+        }.runTaskTimer(plugin, 0L, 3L);
+    }
+
+    // ==============================
+    //   ПОДСКАЗКА + РАЗБЛОКИРОВКА ДВИЖЕНИЯ
+    //   freeMove добавляется ТОЛЬКО здесь!
+    // ==============================
+    private void showNpcHint(Player player, String role) {
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        if (role.equals("stranger"))
+                            sendThought(player, "Там кто-то есть...");
+                        else
+                            sendThought(player, "Большая палатка... это и есть Старейшина?");
+                        break;
+                    case 1:
+                        if (role.equals("stranger"))
+                            player.sendMessage(ChatColor.GRAY.toString() + ChatColor.ITALIC
+                                    + "[ Кто это? Может стоит подойти? ]");
+                        // Только сейчас разблокируем движение!
+                        freeMove.add(player.getUniqueId());
+                        // Снимаем SLOW только теперь
+                        player.removePotionEffect(PotionEffectType.SLOW);
+                        startNpcBar(player, role);
+                        cancel();
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 20L, 60L);
+    }
+
+    // ==============================
+    //   БАР "ПОДОЙДИ К NPC"
+    // ==============================
+    private void startNpcBar(Player player, String role) {
+        String text = role.equals("stranger")
+                ? ChatColor.AQUA + "[ Подойди к незнакомцу и нажми ПКМ ]"
+                : ChatColor.GOLD + "[ Подойди к Старейшине и нажми ПКМ ]";
+        new BukkitRunnable() {
+            @Override public void run() {
+                if (!player.isOnline())                       { cancel(); return; }
+                if (inDialog.contains(player.getUniqueId()))  { cancel(); return; }
+                if (!inProlog.contains(player.getUniqueId())) { cancel(); return; }
+                sendBar(player, text);
+            }
+        }.runTaskTimer(plugin, 0L, 20L);
+    }
+
+    // ==============================
+    //   НАЧАЛО ДИАЛОГА
+    // ==============================
+    public void startNPCDialog(Player player, String role) {
+        UUID uuid = player.getUniqueId();
+        if (inDialog.contains(uuid)) return;
+        if (!inProlog.contains(uuid)) return;
+
+        if (role.equals("elder") && !metStranger.contains(uuid)) {
+            player.sendMessage(ChatColor.GRAY.toString() + ChatColor.ITALIC
+                    + "* Сначала стоит поговорить с незнакомцем у костра... *");
+            return;
+        }
+
+        inDialog.add(uuid);
+
+        ArmorStand stand = arrowStands.remove(uuid);
+        if (stand != null) stand.remove();
+
+        // Замораживаем на время диалога
+        player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 999999, 255, false, false));
+        sendBar(player, "");
+
+        int npcId = role.equals("stranger")
+                ? plugin.getConfig().getInt("npc.stranger_id", 1)
+                : plugin.getConfig().getInt("npc.elder_id", 2);
+        NPC npc = CitizensAPI.getNPCRegistry().getById(npcId);
+        if (npc != null && npc.isSpawned()) {
+            npc.faceLocation(player.getLocation());
+            Location npcLoc = npc.getEntity().getLocation();
+            Location loc    = player.getLocation().clone();
+            double dx = npcLoc.getX() - loc.getX();
+            double dz = npcLoc.getZ() - loc.getZ();
+            loc.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
+            loc.setPitch(-5f);
+            player.teleport(loc);
+        }
+
+        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 1.1f);
+
+        if (role.equals("stranger")) runStrangerDialog(player);
+        else                         runElderDialog(player);
+    }
+
+    // ==============================
+    //   ДИАЛОГ: НЕЗНАКОМЕЦ (имя не раскрыто — пишем "Незнакомец")
+    // ==============================
+    private void runStrangerDialog(Player player) {
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        sendNpc(player, "Незнакомец", "О, смотрю ты уже проснулся. Новенький.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 1.1f);
+                        break;
+                    case 1:
+                        player.sendMessage(" ");
+                        player.sendMessage(ChatColor.YELLOW + "Выбери ответ:");
+                        player.sendMessage(ChatColor.GREEN  + "[1] " + ChatColor.WHITE + "Кто ты? Что это за место?");
+                        player.sendMessage(ChatColor.GREEN  + "[2] " + ChatColor.WHITE + "Как долго ты здесь?");
+                        player.sendMessage(ChatColor.GRAY   + "Напиши 1 или 2 в чат");
+                        plugin.getDialogManager().waitForChoice(player, "stranger_intro");
+                        cancel();
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 20L, 60L);
+    }
+
+    public void continueStrangerDialog(Player player, String choice) {
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        if (choice.equals("1"))
+                            sendSelf(player, "Кто ты? Что это вообще за место?");
+                        else
+                            sendSelf(player, "Как долго ты уже здесь находишься?");
+                        break;
+                    case 1:
+                        // Называем себя — теперь игрок знает имя
+                        sendNpc(player, "Незнакомец", "Меня зовут Wynas. Я здесь... давно. Не помню сколько.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.9f);
+                        break;
+                    case 2:
+                        sendNpc(player, "Wynas", "Это место — мы называем его Аматерасу. Старая мусорка на краю ничего.");
+                        // Имя раскрыто — меняем ник NPC через Citizens
+                        renameNPC(plugin.getConfig().getInt("npc.stranger_id", 1), "Wynas");
+                        break;
+                    case 3:
+                        sendSelf(player, "Ай! Голова... что со мной?!");
+                        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.5f, 0.8f);
+                        player.addPotionEffect(new PotionEffect(PotionEffectType.CONFUSION, 999999, 2, false, false));
+                        hasNausea.add(player.getUniqueId());
+                        player.sendTitle(ChatColor.BLACK + "⠀", ChatColor.BLACK + "⠀", 3, 25, 15);
+                        new BukkitRunnable() {
+                            @Override public void run() {
+                                if (player.isOnline()) player.sendTitle("", "", 0, 0, 5);
+                            }
+                        }.runTaskLater(plugin, 30L);
+                        break;
+                    case 4:
+                        sendNpc(player, "Wynas", "Это эффект этого места. Он лишает человека самообладания.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 1.0f);
+                        break;
+                    case 5:
+                        sendNpc(player, "Wynas", "Старейшина предлагал мне зелье от этого... я отказался.");
+                        break;
+                    case 6:
+                        sendNpc(player, "Wynas", "Теперь я не помню зачем вообще хотел покинуть это место.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.85f);
+                        break;
+                    case 7:
+                        sendNpc(player, "Wynas", "Это мой дом теперь. Наверное.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.8f);
+                        break;
+                    case 8:
+                        sendSelf(player, "...");
+                        break;
+                    case 9:
+                        sendNpc(player, "Wynas", "Иди к Старейшине. Он в большой палатке. И выпей зелье — пока не стало хуже.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 1.1f);
+                        break;
+                    case 10:
+                        metStranger.add(player.getUniqueId());
+                        player.removePotionEffect(PotionEffectType.SLOW);
+                        inDialog.remove(player.getUniqueId());
+                        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.0f);
+                        // Просто даём подсказку к старейшине без анимации камеры
+                        freeMove.add(player.getUniqueId());
+                        startNpcBar(player, "elder");
+                        sendBar(player, ChatColor.GOLD + "[ Подойди к Старейшине и нажми ПКМ ]");
+                        cancel();
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 20L, 65L);
+    }
+
+    // ==============================
+    //   ДИАЛОГ: СТАРЕЙШИНА
+    // ==============================
+    private void runElderDialog(Player player) {
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        sendNpc(player, "Старейшина", "А... ещё один пришелец. Присядь, дитя.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.7f);
+                        break;
+                    case 1:
+                        sendNpc(player, "Старейшина", "Видел Wynas у костра? Он отказался от зелья. Теперь Аматерасу — его весь мир.");
+                        break;
+                    case 2:
+                        sendNpc(player, "Старейшина", "Эффект этого места опасен. Он забирает волю. Самообладание. Память о цели.");
+                        break;
+                    case 3:
+                        sendSelf(player, "Мне нужно это зелье.");
+                        break;
+                    case 4:
+                        sendNpc(player, "Старейшина", "Держи. Выпей немедленно — у тебя есть минута.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 1.0f);
+                        // Даём зелье и запускаем таймер
+                        giveHealingPotion(player);
+                        startPotionTimer(player);
+                        cancel(); // Останавливаем диалог — ждём зелья
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 20L, 70L);
+    }
+
+    // ==============================
+    //   ЗЕЛЬЕ + ТАЙМЕР 60 СЕКУНД
+    // ==============================
+    private void giveHealingPotion(Player player) {
+        ItemStack potion = new ItemStack(Material.POTION);
+        PotionMeta meta  = (PotionMeta) potion.getItemMeta();
+        if (meta != null) {
+            meta.setBasePotionData(new PotionData(PotionType.AWKWARD));
+            meta.addCustomEffect(new PotionEffect(PotionEffectType.SATURATION, 1, 0, false, false), true);
+            meta.setDisplayName(ChatColor.AQUA + "Зелье Старейшины");
+            meta.setLore(Arrays.asList(
+                    ChatColor.GRAY + "Восстанавливает самообладание.",
+                    ChatColor.RED  + "Выпей пока не поздно."
+            ));
+            potion.setItemMeta(meta);
+        }
+        player.getInventory().setItemInMainHand(potion);
+        waitingPotion.add(player.getUniqueId());
+    }
+
+    private void startPotionTimer(Player player) {
+        UUID uuid = player.getUniqueId();
+
+        BukkitTask task = new BukkitRunnable() {
+            int seconds = 60;
+            @Override public void run() {
+                if (!player.isOnline() || !waitingPotion.contains(uuid)) {
+                    cancel();
+                    return;
+                }
+                if (seconds <= 0) {
+                    // Время вышло — перезапускаем пролог
+                    cancel();
+                    potionTimers.remove(uuid);
+                    player.sendTitle(
+                            ChatColor.RED + "Самообладание утрачено...",
+                            ChatColor.GRAY + "Начинаем сначала",
+                            10, 60, 20
+                    );
+                    player.playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 0.8f);
+                    new BukkitRunnable() {
+                        @Override public void run() {
+                            if (!player.isOnline()) return;
+                            resetProlog(uuid);
+                            startProlog(player);
+                        }
+                    }.runTaskLater(plugin, 80L);
+                    return;
+                }
+
+                // Цвет меняется от зелёного к красному
+                ChatColor color = seconds > 30 ? ChatColor.GREEN
+                        : seconds > 10 ? ChatColor.YELLOW
+                        : ChatColor.RED;
+
+                sendBar(player, color + "⏱ Выпей зелье! " + ChatColor.WHITE + seconds + "с");
+
+                // Пульсирующий звук при < 10 сек
+                if (seconds <= 10) {
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.3f,
+                            seconds <= 5 ? 2.0f : 1.5f);
+                }
+                seconds--;
+            }
+        }.runTaskTimer(plugin, 0L, 20L);
+
+        potionTimers.put(uuid, task);
+    }
+
+    // ==============================
+    //   ИГРОК ВЫПИЛ ЗЕЛЬЕ
+    // ==============================
+    public void onPotionDrank(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (!waitingPotion.contains(uuid)) return;
+        waitingPotion.remove(uuid);
+        hasNausea.remove(uuid);
+
+        // Останавливаем таймер
+        BukkitTask timer = potionTimers.remove(uuid);
+        if (timer != null) timer.cancel();
+
+        // Убираем пустую банку из руки (Minecraft оставляет glass bottle)
+        new BukkitRunnable() {
+            @Override public void run() {
+                if (!player.isOnline()) return;
+                org.bukkit.inventory.ItemStack inHand = player.getInventory().getItemInMainHand();
+                if (inHand.getType() == org.bukkit.Material.GLASS_BOTTLE) {
+                    player.getInventory().setItemInMainHand(new org.bukkit.inventory.ItemStack(org.bukkit.Material.AIR));
+                }
+            }
+        }.runTaskLater(plugin, 2L);
+
+        // Убираем тошноту
+        player.removePotionEffect(PotionEffectType.CONFUSION);
+
+        // Красивый эффект
+        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.2f);
+        player.sendTitle("", ChatColor.GREEN + "Самообладание восстановлено.", 5, 50, 20);
+        player.getWorld().spawnParticle(Particle.SPELL_WITCH,
+                player.getLocation().add(0, 1, 0), 30, 0.3, 0.5, 0.3, 0.1);
+        sendBar(player, "");
+
+        // Продолжаем диалог со старейшиной
+        new BukkitRunnable() {
+            @Override public void run() {
+                if (!player.isOnline()) return;
+                continueElderAfterPotion(player);
+            }
+        }.runTaskLater(plugin, 40L);
+    }
+
+    private void continueElderAfterPotion(Player player) {
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        sendNpc(player, "Старейшина", "Хорошо. Ты сделал правильный выбор.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.8f);
+                        break;
+                    case 1:
+                        sendNpc(player, "Старейшина", "Осмотрись. Познакомься с лагерем. Силы вернутся.");
+                        break;
+                    case 2:
+                        sendNpc(player, "Старейшина", "И держись подальше от тёмных частей свалки. Там опасно.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.75f);
+                        break;
+                    case 3:
+                        player.removePotionEffect(PotionEffectType.SLOW);
+                        inDialog.remove(player.getUniqueId());
+                        sendBar(player, "");
+                        // Запускаем фазу осмотра лагеря
+                        new BukkitRunnable() {
+                            @Override public void run() {
+                                if (!player.isOnline()) return;
+                                plugin.getExploreManager().startExplore(player);
+                            }
+                        }.runTaskLater(plugin, 60L);
+                        cancel();
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 20L, 70L);
+    }
+
+    // ==============================
+    //   ФИНАЛЬНЫЙ ДИАЛОГ СТАРЕЙШИНЫ (после осмотра)
+    // ==============================
+    public void startFinalElderDialog(Player player) {
+        player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 999999, 255, false, false));
+
+        int elderId = plugin.getConfig().getInt("npc.elder_id", 2);
+        NPC npc = CitizensAPI.getNPCRegistry().getById(elderId);
+        if (npc != null && npc.isSpawned()) {
+            npc.faceLocation(player.getLocation());
+            Location npcLoc = npc.getEntity().getLocation();
+            Location loc    = player.getLocation().clone();
+            double dx = npcLoc.getX() - loc.getX();
+            double dz = npcLoc.getZ() - loc.getZ();
+            loc.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
+            loc.setPitch(-5f);
+            player.teleport(loc);
+        }
+
+        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 0.7f);
+
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        sendNpc(player, "Старейшина", "А, вернулся. Что-то нашёл?");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.7f);
+                        break;
+                    case 1:
+                        sendSelf(player, "Фонарь с кристаллами. И... останки. Кто-то умер здесь.");
+                        break;
+                    case 2:
+                        sendNpc(player, "Старейшина", "Кристаллы — это Corruption. Опасно, но в нужных руках — очень полезно.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.75f);
+                        break;
+                    case 3:
+                        sendSelf(player, "А останки? Wynas сказал нас трое. Явно кто-то четвёртый был.");
+                        break;
+                    case 4:
+                        sendNpc(player, "Старейшина", "...");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.3f, 0.6f);
+                        break;
+                    case 5:
+                        sendNpc(player, "Старейшина", "Был четвёртый. Ушёл в тёмный угол свалки — я предупреждал.");
+                        break;
+                    case 6:
+                        sendNpc(player, "Старейшина", "Прожил здесь долго... и погиб здесь же. Живым мы его больше не видели.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.65f);
+                        break;
+                    case 7:
+                        sendSelf(player, "Понял. Но стоп — раз он там был долго...");
+                        break;
+                    case 8:
+                        sendSelf(player, "...может у него осталось что-то полезное? Инструменты?");
+                        break;
+                    case 9:
+                        sendNpc(player, "Старейшина", "Хм. Ты знаешь... всё равно нам терять нечего.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.8f);
+                        break;
+                    case 10:
+                        sendNpc(player, "Старейшина", "Его останки закопаны у старого дерева. Там дёрн насыпан — раскопай.");
+                        break;
+                    case 11:
+                        sendNpc(player, "Старейшина", "Принеси что найдёшь. Может наконец придумаем как отсюда выбраться.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.85f);
+                        break;
+                    case 12:
+                        player.removePotionEffect(PotionEffectType.SLOW);
+                        inDialog.remove(player.getUniqueId());
+                        sendBar(player, "");
+                        new BukkitRunnable() {
+                            @Override public void run() {
+                                if (!player.isOnline()) return;
+                                plugin.getExploreManager().startDigQuest(player);
+                            }
+                        }.runTaskLater(plugin, 40L);
+                        cancel();
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 20L, 70L);
+    }
+
+    // ==============================
+    //   ДИАЛОГ ПОСЛЕ КИРКИ
+    // ==============================
+    public void startPickaxeElderDialog(Player player) {
+        player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 999999, 255, false, false));
+
+        int elderId = plugin.getConfig().getInt("npc.elder_id", 2);
+        NPC npc = CitizensAPI.getNPCRegistry().getById(elderId);
+        if (npc != null && npc.isSpawned()) {
+            npc.faceLocation(player.getLocation());
+            Location npcLoc = npc.getEntity().getLocation();
+            Location loc    = player.getLocation().clone();
+            double dx = npcLoc.getX() - loc.getX();
+            double dz = npcLoc.getZ() - loc.getZ();
+            loc.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
+            loc.setPitch(-5f);
+            player.teleport(loc);
+        }
+
+        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 0.7f);
+
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        sendNpc(player, "Старейшина", "О! Ты вернулся... что это у тебя?");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.8f);
+                        break;
+                    case 1:
+                        sendSelf(player, "Нашёл кирку. Ржавая, но целая.");
+                        break;
+                    case 2:
+                        sendNpc(player, "Старейшина", "Кирка... кирка! Подожди-подожди...");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 1.0f);
+                        break;
+                    case 3:
+                        sendNpc(player, "Старейшина", "Эти кристаллы Corruption — если их добыть правильно...");
+                        break;
+                    case 4:
+                        sendNpc(player, "Старейшина", "...они взрываются электрическим импульсом при броске!");
+                        player.playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.5f, 1.2f);
+                        break;
+                    case 5:
+                        sendSelf(player, "И что с того?");
+                        break;
+                    case 6:
+                        sendNpc(player, "Старейшина", "Вокруг Аматерасу — барьер. Вот почему мы не можем уйти.");
+                        break;
+                    case 7:
+                        sendNpc(player, "Старейшина", "5 кристаллов. Бомба. Барьер разрушен. Мы — свободны.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.9f);
+                        break;
+                    case 8:
+                        sendNpc(player, "Старейшина", "Звучит просто, да? Ну почти просто...");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.85f);
+                        break;
+                    case 9:
+                        sendSelf(player, "Где кристаллы?");
+                        break;
+                    case 10:
+                        sendNpc(player, "Старейшина", "Разбросаны по свалке. Используй кирку. Только не бросай их просто так — рванёт.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.8f);
+                        break;
+                    case 11:
+                        sendSelf(player, "Найду кристаллы. Сколько надо — 5?");
+                        break;
+                    case 12:
+                        sendNpc(player, "Старейшина", "Ровно 5. И не меньше. Удачи. Ты нам всем нужна.");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.75f);
+                        break;
+                    case 13:
+                        player.removePotionEffect(PotionEffectType.SLOW);
+                        inDialog.remove(player.getUniqueId());
+                        sendBar(player, "");
+                        new BukkitRunnable() {
+                            @Override public void run() { completeProlog(player); }
+                        }.runTaskLater(plugin, 60L);
+                        cancel();
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 20L, 70L);
+    }
+
+    // ==============================
+    //   ЗАВЕРШЕНИЕ ПРОЛОГА
+    // ==============================
+    public void completeProlog(Player player) {
+        UUID uuid = player.getUniqueId();
+        inProlog.remove(uuid);
+        completedProlog.add(uuid);
+        inDialog.remove(uuid);
+        canStand.remove(uuid);
+        freeMove.remove(uuid);
+        cameraLock.remove(uuid);
+        hasNausea.remove(uuid);
+        waitingPotion.remove(uuid);
+
+        ArmorStand arrow = arrowStands.remove(uuid);
+        if (arrow != null) arrow.remove();
+
+        BukkitTask timer = potionTimers.remove(uuid);
+        if (timer != null) timer.cancel();
+
+        player.removePotionEffect(PotionEffectType.BLINDNESS);
+        player.removePotionEffect(PotionEffectType.SLOW);
+        player.removePotionEffect(PotionEffectType.JUMP);
+        player.removePotionEffect(PotionEffectType.CONFUSION);
+        sendBar(player, "");
+
+        player.sendTitle(ChatColor.GOLD + "Пролог завершён",
+                ChatColor.GRAY + "Твоя история начинается...", 30, 80, 30);
+        player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.0f);
+        player.setGameMode(GameMode.SURVIVAL);
+        plugin.getLogger().info("[Prolog] " + player.getName() + " завершил пролог.");
+    }
+
+    // ==============================
+    //   ПЕРЕИМЕНОВАНИЕ NPC ЧЕРЕЗ CITIZENS
+    // ==============================
+    private void renameNPC(int npcId, String name) {
+        try {
+            NPC npc = CitizensAPI.getNPCRegistry().getById(npcId);
+            if (npc != null) {
+                npc.setName(name);
+                // Обновляем имя над головой если NPC заспавнен
+                if (npc.isSpawned()) {
+                    npc.getEntity().setCustomName(name);
+                    npc.getEntity().setCustomNameVisible(true);
+                }
+            }
+        } catch (Exception e) {
+            plugin.getLogger().warning("renameNPC error: " + e.getMessage());
+        }
+    }
+
+    // ==============================
+    //   ВСПОМОГАТЕЛЬНЫЕ
+    // ==============================
+    private void sendThought(Player p, String text) {
+        p.sendMessage(ChatColor.GRAY.toString() + ChatColor.ITALIC + "* " + text + " *");
+    }
+    private void sendSelf(Player p, String text) {
+        p.sendMessage(ChatColor.WHITE.toString() + ChatColor.BOLD + "Ты: "
+                + ChatColor.RESET + ChatColor.WHITE + text);
+    }
+    private void sendNpc(Player p, String name, String text) {
+        p.sendMessage(ChatColor.AQUA.toString() + ChatColor.BOLD + name + ": "
+                + ChatColor.RESET + ChatColor.WHITE + text);
+    }
+    private void sendBar(Player p, String text) {
+        p.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(text));
+    }
+
+    public boolean isInProlog(UUID uuid)          { return inProlog.contains(uuid); }
+    public boolean hasCompleted(UUID uuid)         { return completedProlog.contains(uuid); }
+    public void    forceComplete(UUID uuid)        { completedProlog.add(uuid); inProlog.remove(uuid); }
+    public boolean canStand(UUID uuid)           { return canStand.contains(uuid); }
+    public boolean isInDialog(UUID uuid)         { return inDialog.contains(uuid); }
+    public boolean hasNausea(UUID uuid)          { return hasNausea.contains(uuid); }
+    public boolean isWaitingPotion(UUID uuid)    { return waitingPotion.contains(uuid); }
+
+    public void resetProlog(UUID uuid) {
+        ArmorStand arrow = arrowStands.remove(uuid);
+        if (arrow != null) arrow.remove();
+        BukkitTask timer = potionTimers.remove(uuid);
+        if (timer != null) timer.cancel();
+
+        // Возвращаем имя "Незнакомец" при сбросе пролога
+        renameNPC(plugin.getConfig().getInt("npc.stranger_id", 1), "Незнакомец");
+
+        // Убираем банку/зелье из инвентаря если есть
+        Player p = Bukkit.getPlayer(uuid);
+        if (p != null) {
+            org.bukkit.inventory.ItemStack inHand = p.getInventory().getItemInMainHand();
+            if (inHand.getType() == org.bukkit.Material.POTION
+                    || inHand.getType() == org.bukkit.Material.GLASS_BOTTLE) {
+                p.getInventory().setItemInMainHand(new org.bukkit.inventory.ItemStack(org.bukkit.Material.AIR));
+            }
+        }
+
+        inProlog.remove(uuid);
+        completedProlog.remove(uuid);
+        canStand.remove(uuid);
+        freeMove.remove(uuid);
+        cameraLock.remove(uuid);
+        inDialog.remove(uuid);
+        metStranger.remove(uuid);
+        hasNausea.remove(uuid);
+        waitingPotion.remove(uuid);
+    }
+}

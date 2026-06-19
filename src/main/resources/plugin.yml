@@ -1,0 +1,23 @@
+name: ValkrisProlog
+version: 1.0.0
+main: ru.valkris.prolog.PrologPlugin
+api-version: 1.20
+description: Пролог сервера Валькрис - Глава 1 Пробуждение
+authors: [YouAuthor]
+depend: [Citizens]
+softdepend: [ProtocolLib]
+
+commands:
+  prolog:
+    description: Управление прологом
+    usage: /prolog <start|stop|reset|raskopki> [игрок]
+    permission: valkris.admin
+  setobject:
+    description: Установить позицию объекта (наведи мышкой на блок)
+    usage: /setobject <lantern|skull|dig|chest>
+    permission: valkris.admin
+
+permissions:
+  valkris.admin:
+    description: Доступ к командам администратора
+    default: op
