@@ -114,7 +114,7 @@ public class PacketManager {
             WrappedChatComponent component = WrappedChatComponent.fromText(name);
             dataValues.add(new WrappedDataValue(2,
                     WrappedDataWatcher.Registry.getChatComponentSerializer(true),
-                    com.google.gson.JsonParser.parseString(component.getJson())));
+                    Optional.of(component.getHandle())));
             // Index 3 = custom name visible (boolean)
             dataValues.add(new WrappedDataValue(3,
                     WrappedDataWatcher.Registry.get(Boolean.class), true));

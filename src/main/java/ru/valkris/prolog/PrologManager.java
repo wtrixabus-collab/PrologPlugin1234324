@@ -86,52 +86,15 @@ public class PrologManager {
     //   Через NMS — отправляем пакет EntityMetadata со sleeping позой
     // ==============================
     private void fakeSleep(Player player) {
-        try {
-            // Получаем handle (NMS EntityPlayer)
-            Object nmsPlayer = player.getClass().getMethod("getHandle").invoke(player);
-
-            // Устанавливаем sleeping position через NMS
-            // Это заставляет клиент рендерить позу лежания
-            Class<?> blockPosClass = Class.forName("net.minecraft.core.BlockPos");
-            Object blockPos = blockPosClass.getConstructor(int.class, int.class, int.class)
-                    .newInstance(
-                            player.getLocation().getBlockX(),
-                            player.getLocation().getBlockY(),
-                            player.getLocation().getBlockZ()
-                    );
-
-            // setSleepingPos
-            Method setSleeping = nmsPlayer.getClass().getMethod("setSleepingPos",
-                    Class.forName("net.minecraft.core.BlockPos"));
-            setSleeping.invoke(nmsPlayer, blockPos);
-
-            // Отправляем пакет обновления метаданных всем игрокам в радиусе
-            for (Player online : Bukkit.getOnlinePlayers()) {
-                online.hidePlayer(plugin, player);
-                online.showPlayer(plugin, player);
-            }
-        } catch (Exception e) {
-            // Если NMS не работает — используем pitch как запасной вариант
-            plugin.getLogger().warning("FakeSleep NMS failed, using pitch fallback: " + e.getMessage());
-            Location loc = player.getLocation().clone();
-            loc.setPitch(80f);
-            player.teleport(loc);
-        }
+        Location loc = player.getLocation().clone();
+        loc.setPitch(-90f); // Смотрим вверх
+        player.teleport(loc);
     }
 
     private void stopFakeSleep(Player player) {
-        try {
-            Object nmsPlayer = player.getClass().getMethod("getHandle").invoke(player);
-            Method clearSleeping = nmsPlayer.getClass().getMethod("clearSleepingPos");
-            clearSleeping.invoke(nmsPlayer);
-
-            for (Player online : Bukkit.getOnlinePlayers()) {
-                online.hidePlayer(plugin, player);
-                online.showPlayer(plugin, player);
-            }
-        } catch (Exception e) {
-            plugin.getLogger().warning("StopFakeSleep NMS failed: " + e.getMessage());
-        }
+        Location loc = player.getLocation().clone();
+        loc.setPitch(0f);
+        player.teleport(loc);
     }
 
     // ==============================
