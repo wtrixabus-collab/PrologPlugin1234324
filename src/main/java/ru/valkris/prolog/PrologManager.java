@@ -48,6 +48,9 @@ public class PrologManager {
         inProlog.add(uuid);
         canStand.remove(uuid);
         freeMove.remove(uuid);
+        
+        // Локально даем NPC имя "Незнакомец" в самом начале
+        renameNPCLocal(player, plugin.getConfig().getInt("npc.stranger_id", 1), "Незнакомец");
 
         World world = Bukkit.getWorld(plugin.getConfig().getString("spawn.world", "world"));
         double x  = plugin.getConfig().getDouble("spawn.x");
@@ -885,7 +888,7 @@ public class PrologManager {
     // ==============================
     //   ПЕРЕИМЕНОВАНИЕ NPC ЧЕРЕЗ CITIZENS
     // ==============================
-    private void renameNPCLocal(Player player, int npcId, String name) {
+    public void renameNPCLocal(Player player, int npcId, String name) {
         try {
             net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(npcId);
             if (npc != null && npc.isSpawned()) {

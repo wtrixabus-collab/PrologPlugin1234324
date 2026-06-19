@@ -38,6 +38,10 @@ public class PrologListener implements Listener {
         if (!plugin.getPrologManager().hasCompleted(player.getUniqueId())) {
             plugin.getServer().getScheduler().runTaskLater(plugin,
                     () -> plugin.getPrologManager().startProlog(player), 40L);
+        } else {
+            // Если пролог уже пройден, сразу локально ставим имя Wynas
+            plugin.getServer().getScheduler().runTaskLater(plugin,
+                    () -> plugin.getPrologManager().renameNPCLocal(player, plugin.getConfig().getInt("npc.stranger_id", 1), "Wynas"), 40L);
         }
     }
 

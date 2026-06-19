@@ -135,7 +135,7 @@ public class ExploreManager {
                     double r = 0.6;
                     for (int i = 0; i < 6; i++) {
                         double a = angle * 2 + Math.PI * 2 / 6 * i;
-                        world.spawnParticle(particleType, x + 0.5 + r * Math.cos(a), y + 0.3, z + 0.5 + r * Math.sin(a), 1, 0, 0, 0, 0);
+                        player.spawnParticle(particleType, x + 0.5 + r * Math.cos(a), y + 0.3, z + 0.5 + r * Math.sin(a), 1, 0, 0, 0, 0);
                     }
                 }
                 tick++;
@@ -292,7 +292,7 @@ public class ExploreManager {
                 }
                 angle += 0.08;
                 stand.teleport(new Location(world, x, y + 1.2 + Math.sin(angle) * 0.08, z));
-                world.spawnParticle(Particle.BLOCK_DUST, x, y + 0.5, z, 2, 0.3, 0.1, 0.3, 0,
+                player.spawnParticle(Particle.BLOCK_DUST, x, y + 0.5, z, 2, 0.3, 0.1, 0.3, 0,
                         Material.DIRT.createBlockData());
             }
         }.runTaskTimer(plugin, 0L, 3L);
@@ -322,7 +322,12 @@ public class ExploreManager {
         dirtRemoved   = true;
 
         // Убираем дёрн ЛОКАЛЬНО — реальный блок остаётся!
-        plugin.getPacketManager().setBlockLocal(player, block.getLocation(), Material.AIR);
+        // Делаем это через 1 тик, чтобы серверное обновление отмены BlockDamageEvent не перекрыло наш пакет
+        new BukkitRunnable() {
+            @Override public void run() {
+                plugin.getPacketManager().setBlockLocal(player, block.getLocation(), Material.AIR);
+            }
+        }.runTaskLater(plugin, 1L);
         player.playSound(block.getLocation(), Sound.BLOCK_GRAVEL_BREAK, 1.0f, 0.8f);
         // Частицы — локально
         player.spawnParticle(Particle.BLOCK_DUST,
@@ -461,7 +466,7 @@ public class ExploreManager {
                     chestGlow.remove(); objectArrows.remove(chestKey); cancel(); return;
                 }
                 angle += 0.1;
-                world.spawnParticle(Particle.END_ROD,
+                player.spawnParticle(Particle.END_ROD,
                         cLoc.getX() + Math.cos(angle) * 0.5, cLoc.getY() + 0.5,
                         cLoc.getZ() + Math.sin(angle) * 0.5, 1, 0, 0, 0, 0);
             }
