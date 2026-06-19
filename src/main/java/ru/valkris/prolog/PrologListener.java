@@ -33,6 +33,8 @@ public class PrologListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        plugin.getExploreManager().hideAllLocalArmorStandsFrom(player);
+        plugin.getPrologManager().hideAllLocalArmorStandsFrom(player);
         if (!plugin.getPrologManager().hasCompleted(player.getUniqueId())) {
             plugin.getServer().getScheduler().runTaskLater(plugin,
                     () -> plugin.getPrologManager().startProlog(player), 40L);

@@ -41,6 +41,25 @@ public class ExploreManager {
 
     private static final List<String> EXPLORE_OBJECTS = Arrays.asList("lantern", "skull");
 
+
+    private ArmorStand spawnLocalArmorStand(Player owner, Location loc) {
+        ArmorStand stand = (ArmorStand) loc.getWorld().spawnEntity(loc, EntityType.ARMOR_STAND);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!p.equals(owner)) {
+                p.hideEntity(plugin, stand);
+            }
+        }
+        return stand;
+    }
+
+    public void hideAllLocalArmorStandsFrom(Player newPlayer) {
+        for (Map.Entry<String, ArmorStand> entry : objectArrows.entrySet()) {
+            if (!entry.getKey().startsWith(newPlayer.getUniqueId().toString())) {
+                newPlayer.hideEntity(plugin, entry.getValue());
+            }
+        }
+    }
+
     public ExploreManager(PrologPlugin plugin) {
         this.plugin = plugin;
     }
@@ -76,8 +95,7 @@ public class ExploreManager {
         double z = Math.floor(objLoc.getZ());
 
         // Glowing ArmorStand на блоке
-        ArmorStand glowStand = (ArmorStand) world.spawnEntity(
-                new Location(world, x + 0.5, y - 0.3, z + 0.5), EntityType.ARMOR_STAND);
+        ArmorStand glowStand = spawnLocalArmorStand(player, new Location(world, x + 0.5, y - 0.3, z + 0.5));
         glowStand.setVisible(false);
         glowStand.setGravity(false);
         glowStand.setInvulnerable(true);
@@ -87,8 +105,7 @@ public class ExploreManager {
         glowStand.setGlowing(true); // локально через PacketManager ниже
 
         // Стрелка ▼
-        ArmorStand arrowStand = (ArmorStand) world.spawnEntity(
-                new Location(world, x + 0.5, y + 0.7, z + 0.5), EntityType.ARMOR_STAND);
+        ArmorStand arrowStand = spawnLocalArmorStand(player, new Location(world, x + 0.5, y + 0.7, z + 0.5));
         arrowStand.setVisible(false);
         arrowStand.setGravity(false);
         arrowStand.setInvulnerable(true);
@@ -215,7 +232,7 @@ public class ExploreManager {
         Location elderLoc = elder.getEntity().getLocation();
         World world = elderLoc.getWorld();
 
-        ArmorStand stand = (ArmorStand) world.spawnEntity(elderLoc.clone().add(0, 2.5, 0), EntityType.ARMOR_STAND);
+        ArmorStand stand = spawnLocalArmorStand(player, elderLoc.clone().add(0, 2.5, 0));
         stand.setVisible(false); stand.setGravity(false); stand.setInvulnerable(true);
         stand.setMarker(true); stand.setSmall(true);
         stand.setCustomName(ChatColor.GOLD + "▼"); stand.setCustomNameVisible(true);
@@ -260,8 +277,7 @@ public class ExploreManager {
         double z = Math.floor(digLoc.getZ()) + 0.5;
         String key = uuid + "_dig_arrow";
 
-        ArmorStand stand = (ArmorStand) world.spawnEntity(
-                new Location(world, x, y + 1.2, z), EntityType.ARMOR_STAND);
+        ArmorStand stand = spawnLocalArmorStand(player, new Location(world, x, y + 1.2, z));
         stand.setVisible(false); stand.setGravity(false); stand.setInvulnerable(true);
         stand.setMarker(true); stand.setSmall(true); stand.setGlowing(true);
         stand.setCustomName(ChatColor.YELLOW + "▼ " + ChatColor.GRAY + "Копай здесь");
@@ -430,8 +446,7 @@ public class ExploreManager {
         Location digLoc2 = getObjectLocation("dig");
         double arrowY = (digLoc2 != null) ? Math.floor(digLoc2.getY()) + 1.5 : cLoc.getY() + 3;
 
-        ArmorStand chestGlow = (ArmorStand) world.spawnEntity(
-                new Location(world, cLoc.getX(), arrowY, cLoc.getZ()), EntityType.ARMOR_STAND);
+        ArmorStand chestGlow = spawnLocalArmorStand(player, new Location(world, cLoc.getX(), arrowY, cLoc.getZ()));
         chestGlow.setVisible(false); chestGlow.setGravity(false); chestGlow.setInvulnerable(true);
         chestGlow.setMarker(true); chestGlow.setSmall(true); chestGlow.setGlowing(true);
         chestGlow.setCustomName(ChatColor.AQUA + "▼ Ржавая кирка"); chestGlow.setCustomNameVisible(true);
@@ -539,7 +554,7 @@ public class ExploreManager {
         Location elderLoc = elder.getEntity().getLocation();
         World world = elderLoc.getWorld();
 
-        ArmorStand stand = (ArmorStand) world.spawnEntity(elderLoc.clone().add(0, 2.5, 0), EntityType.ARMOR_STAND);
+        ArmorStand stand = spawnLocalArmorStand(player, elderLoc.clone().add(0, 2.5, 0));
         stand.setVisible(false); stand.setGravity(false); stand.setInvulnerable(true);
         stand.setMarker(true); stand.setSmall(true);
         stand.setCustomName(ChatColor.GOLD + "▼"); stand.setCustomNameVisible(true);

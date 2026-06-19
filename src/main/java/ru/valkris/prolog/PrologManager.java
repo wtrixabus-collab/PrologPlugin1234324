@@ -285,11 +285,29 @@ public class PrologManager {
     // ==============================
     //   СТРЕЛКА + GLOW НАД NPC
     // ==============================
+    private org.bukkit.entity.ArmorStand spawnLocalArmorStand(Player owner, Location loc) {
+        org.bukkit.entity.ArmorStand stand = (org.bukkit.entity.ArmorStand) loc.getWorld().spawnEntity(loc, EntityType.ARMOR_STAND);
+        for (Player p : org.bukkit.Bukkit.getOnlinePlayers()) {
+            if (!p.equals(owner)) {
+                p.hideEntity(plugin, stand);
+            }
+        }
+        return stand;
+    }
+
+    public void hideAllLocalArmorStandsFrom(Player newPlayer) {
+        for (java.util.Map.Entry<java.util.UUID, org.bukkit.entity.ArmorStand> entry : arrowStands.entrySet()) {
+            if (!entry.getKey().equals(newPlayer.getUniqueId())) {
+                newPlayer.hideEntity(plugin, entry.getValue());
+            }
+        }
+    }
+
     private void spawnArrow(Player player, NPC npc) {
         Location loc  = npc.getEntity().getLocation().add(0, 2.6, 0);
-        npc.getEntity().setGlowing(true);
+        plugin.getPacketManager().setGlowingLocal(player, npc.getEntity(), true);
 
-        ArmorStand stand = (ArmorStand) loc.getWorld().spawnEntity(loc, EntityType.ARMOR_STAND);
+        ArmorStand stand = spawnLocalArmorStand(player, loc);
         stand.setVisible(false);
         stand.setGravity(false);
         stand.setCustomName(ChatColor.YELLOW + "▼");
@@ -304,7 +322,7 @@ public class PrologManager {
             double angle = 0;
             @Override public void run() {
                 if (!player.isOnline() || inDialog.contains(player.getUniqueId())) {
-                    npc.getEntity().setGlowing(false);
+                    plugin.getPacketManager().setGlowingLocal(player, npc.getEntity(), false);
                     stand.remove();
                     arrowStands.remove(player.getUniqueId());
                     cancel();
@@ -458,7 +476,7 @@ public class PrologManager {
                     case 2:
                         sendNpc(player, "Wynas", "Это место — мы называем его Аматерасу. Старая мусорка на краю ничего.");
                         // Имя раскрыто — меняем ник NPC через Citizens
-                        renameNPC(plugin.getConfig().getInt("npc.stranger_id", 1), "Wynas");
+                        renameNPCLocal(player, plugin.getConfig().getInt("npc.stranger_id", 1), "Wynas");
                         break;
                     case 3:
                         sendSelf(player, "Ай! Голова... что со мной?!");
@@ -904,19 +922,14 @@ public class PrologManager {
     // ==============================
     //   ПЕРЕИМЕНОВАНИЕ NPC ЧЕРЕЗ CITIZENS
     // ==============================
-    private void renameNPC(int npcId, String name) {
+    private void renameNPCLocal(Player player, int npcId, String name) {
         try {
-            NPC npc = CitizensAPI.getNPCRegistry().getById(npcId);
-            if (npc != null) {
-                npc.setName(name);
-                // Обновляем имя над головой если NPC заспавнен
-                if (npc.isSpawned()) {
-                    npc.getEntity().setCustomName(name);
-                    npc.getEntity().setCustomNameVisible(true);
-                }
+            net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(npcId);
+            if (npc != null && npc.isSpawned()) {
+                plugin.getPacketManager().setEntityNameLocal(player, npc.getEntity(), name);
             }
         } catch (Exception e) {
-            plugin.getLogger().warning("renameNPC error: " + e.getMessage());
+            plugin.getLogger().warning("renameNPCLocal error: " + e.getMessage());
         }
     }
 
@@ -952,8 +965,7 @@ public class PrologManager {
         BukkitTask timer = potionTimers.remove(uuid);
         if (timer != null) timer.cancel();
 
-        // Возвращаем имя "Незнакомец" при сбросе пролога
-        renameNPC(plugin.getConfig().getInt("npc.stranger_id", 1), "Незнакомец");
+
 
         // Убираем банку/зелье из инвентаря если есть
         Player p = Bukkit.getPlayer(uuid);
