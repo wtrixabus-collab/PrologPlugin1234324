@@ -191,8 +191,6 @@ public class CameraUtil {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    }
-
     private double catmullRom(float t, double p0, double p1, double p2, double p3) {
         return 0.5 * (
                 (2 * p1) +
