@@ -238,4 +238,8 @@ public class DialogManager implements Listener {
             }
         }
     }
+
+    public void removePlayer(UUID uuid) {
+        waitingForChoice.remove(uuid);
+    }
 }
