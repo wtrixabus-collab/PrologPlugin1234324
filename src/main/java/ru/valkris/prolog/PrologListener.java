@@ -231,6 +231,12 @@ public class PrologListener implements Listener {
                     event.setCancelled(true);
                     return;
                 }
+                if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS") && plugin.getCrystalManager().isCrystal(clicked.getLocation())) {
+                    if (plugin.getCrystalManager().tryMineCrystal(player, clicked)) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                }
             }
         }
 
