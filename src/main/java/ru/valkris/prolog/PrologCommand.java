@@ -226,31 +226,36 @@ public class PrologCommand implements CommandExecutor {
 
                 // Сбрасываем всё
                 clearEffects(target);
-                plugin.getPrologManager().resetProlog(target.getUniqueId());
-                plugin.getDialogManager().removePlayer(target.getUniqueId());
-                plugin.getExploreManager().cleanupPlayer(target.getUniqueId());
+                plugin.getPrologManager().resetPlayer(target);
 
-                // Помечаем как завершившего пролог (чтобы не запустился снова)
-                plugin.getPrologManager().forceComplete(target.getUniqueId());
+                // Помечаем стадии
+                java.util.UUID uuid = target.getUniqueId();
+                plugin.getPrologManager().getInProlog().add(uuid);
+                plugin.getPrologManager().getFreeMove().add(uuid);
+                plugin.getPrologManager().getMetStranger().add(uuid);
+                plugin.getPrologManager().getWaitingPotion().add(uuid);
+                plugin.getExploreManager().getExploreComplete().add(uuid);
+                
+                // Переименовываем непися
+                plugin.getPrologManager().renameNPCLocal(target, plugin.getConfig().getInt("npc.stranger_id", 1), "Wynas");
 
                 // Телепортируем к месту раскопки
                 String worldName = plugin.getConfig().getString("objects.dig.world", "world");
                 org.bukkit.World world = org.bukkit.Bukkit.getWorld(worldName);
                 if (world == null) {
-                    sender.sendMessage(ChatColor.RED + "Мир не найден! Сначала сделай /setobject dig");
+                    sender.sendMessage(org.bukkit.ChatColor.RED + "Мир не найден! Сначала сделай /setobject dig");
                     return true;
                 }
                 double x = plugin.getConfig().getDouble("objects.dig.x");
                 double y = plugin.getConfig().getDouble("objects.dig.y");
                 double z = plugin.getConfig().getDouble("objects.dig.z");
                 target.teleport(new org.bukkit.Location(world, x + 0.5, y + 1, z + 0.5));
-                target.setGameMode(org.bukkit.GameMode.SURVIVAL);
-
+                
                 // Запускаем квест раскопки
                 plugin.getExploreManager().startDigQuest(target);
 
-                sender.sendMessage(ChatColor.GREEN + "✔ " + target.getName() + " → квест раскопки!");
-                target.sendMessage(ChatColor.GOLD + "[ Пролог пропущен — раскопай останки ]");
+                sender.sendMessage(org.bukkit.ChatColor.GREEN + "✔ " + target.getName() + " → квест раскопки!");
+                target.sendMessage(org.bukkit.ChatColor.GOLD + "[ Пролог пропущен — раскопай останки ]");
                 return true;
             }
 

@@ -151,7 +151,7 @@ public class CrystalManager {
             ents.add(text);
 
             // Надежная кирка через ArmorStand на голове
-            ArmorStand pickaxeHolo = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, -0.4, 0.5), EntityType.ARMOR_STAND);
+            ArmorStand pickaxeHolo = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 0.2, 0.5), EntityType.ARMOR_STAND);
             pickaxeHolo.setVisible(false);
             pickaxeHolo.setGravity(false);
             pickaxeHolo.setMarker(true);
