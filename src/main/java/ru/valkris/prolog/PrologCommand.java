@@ -89,6 +89,20 @@ public class PrologCommand implements CommandExecutor {
         String sub = args[0].toLowerCase();
 
         switch (sub) {
+            case "setjail": {
+                if (!(sender instanceof Player)) return true;
+                Player p = (Player) sender;
+                org.bukkit.Location l = p.getLocation();
+                plugin.getConfig().set("jail.world", l.getWorld().getName());
+                plugin.getConfig().set("jail.x", l.getX());
+                plugin.getConfig().set("jail.y", l.getY());
+                plugin.getConfig().set("jail.z", l.getZ());
+                plugin.getConfig().set("jail.yaw", l.getYaw());
+                plugin.getConfig().set("jail.pitch", l.getPitch());
+                plugin.saveConfig();
+                p.sendMessage(org.bukkit.ChatColor.GREEN + "✔ Точка тюрьмы установлена!");
+                return true;
+            }
             case "crystal_add": {
                 if (!(sender instanceof Player)) return true;
                 Player p = (Player) sender;
@@ -276,6 +290,7 @@ public class PrologCommand implements CommandExecutor {
         sender.sendMessage(ChatColor.GOLD   + "/prolog secret_remove " + ChatColor.GRAY + "— удалить секретку");
         sender.sendMessage(ChatColor.AQUA   + "/prolog crystal_add " + ChatColor.GRAY + "— добавить кристалл");
         sender.sendMessage(ChatColor.AQUA   + "/prolog crystal_remove " + ChatColor.GRAY + "— удалить кристалл");
+        sender.sendMessage(ChatColor.DARK_RED + "/prolog setjail " + ChatColor.GRAY + "— установить тюрьму");
     }
 
     private Player getTarget(CommandSender sender, String[] args) {

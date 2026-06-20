@@ -127,13 +127,91 @@ public class ProgressManager {
                 em.getExploreComplete().add(uuid);
                 em.getDigComplete().add(uuid);
                 em.getHasPickaxe().add(uuid);
+                player.setGameMode(org.bukkit.GameMode.SURVIVAL);
                 if (!hasItem(player, org.bukkit.Material.IRON_PICKAXE)) {
                     player.getInventory().addItem(em.makePickaxe());
                 }
-                player.setGameMode(org.bukkit.GameMode.SURVIVAL);
                 em.spawnElderArrowForPickaxe(player);
                 break;
+            case "JAIL":
+                startJailTimer(player);
+                break;
         }
+    }
+
+    public void jailPlayer(Player player) {
+        UUID uuid = player.getUniqueId();
+        int jailCount = config.getInt(uuid + ".jail_count", 0);
+        int[] times = {3, 5, 20, 60}; // Время в минутах
+        int minutes = jailCount < times.length ? times[jailCount] : times[times.length - 1];
+        
+        config.set(uuid + ".jail_count", jailCount + 1);
+        long releaseTime = System.currentTimeMillis() + (minutes * 60 * 1000L);
+        config.set(uuid + ".jail_release", releaseTime);
+        setPhase(uuid, "JAIL");
+        try { config.save(file); } catch (IOException ignored) {}
+        
+        plugin.getCrystalManager().cleanupPlayer(player);
+        player.getInventory().clear();
+        player.setGameMode(org.bukkit.GameMode.ADVENTURE);
+        
+        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 0.5f);
+        player.sendTitle(org.bukkit.ChatColor.DARK_RED + "ТЮРЬМА", org.bukkit.ChatColor.GRAY + "Старейшина в ярости!", 10, 60, 20);
+        
+        org.bukkit.Location jailLoc = null;
+        if (plugin.getConfig().contains("jail")) {
+            org.bukkit.World w = Bukkit.getWorld(plugin.getConfig().getString("jail.world"));
+            if (w != null) jailLoc = new org.bukkit.Location(w, plugin.getConfig().getDouble("jail.x"), plugin.getConfig().getDouble("jail.y"), plugin.getConfig().getDouble("jail.z"), (float) plugin.getConfig().getDouble("jail.yaw"), (float) plugin.getConfig().getDouble("jail.pitch"));
+        }
+        if (jailLoc != null) {
+            player.teleport(jailLoc);
+        } else {
+            player.sendMessage(org.bukkit.ChatColor.RED + "[ОШИБКА] Точка тюрьмы не установлена! Админы, пропишите /prolog setjail");
+        }
+        
+        startJailTimer(player);
+    }
+
+    public void startJailTimer(Player player) {
+        UUID uuid = player.getUniqueId();
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!player.isOnline() || !getPhase(uuid).equals("JAIL")) {
+                    cancel();
+                    return;
+                }
+                long release = config.getLong(uuid + ".jail_release", 0);
+                long left = release - System.currentTimeMillis();
+                if (left <= 0) {
+                    releaseFromJail(player);
+                    cancel();
+                } else {
+                    long secs = left / 1000;
+                    player.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR, new net.md_5.bungee.api.chat.TextComponent(org.bukkit.ChatColor.RED + "Тюрьма: " + (secs / 60) + "м " + (secs % 60) + "с"));
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 20L);
+    }
+
+    public void releaseFromJail(Player player) {
+        UUID uuid = player.getUniqueId();
+        setPhase(uuid, "MINE_CRYSTALS");
+        player.sendMessage(org.bukkit.ChatColor.GREEN + "Старейшина сжалился над тобой. Не вздумай подрывать наш лагерь!");
+        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
+        
+        org.bukkit.Location spawnLoc = null;
+        if (plugin.getConfig().contains("objects.dig")) {
+            org.bukkit.World w = Bukkit.getWorld(plugin.getConfig().getString("objects.dig.world"));
+            if (w != null) spawnLoc = new org.bukkit.Location(w, plugin.getConfig().getDouble("objects.dig.x"), plugin.getConfig().getDouble("objects.dig.y")+1, plugin.getConfig().getDouble("objects.dig.z"));
+        }
+        if (spawnLoc != null) {
+            player.teleport(spawnLoc);
+        }
+        
+        player.setGameMode(org.bukkit.GameMode.SURVIVAL);
+        player.getInventory().addItem(plugin.getExploreManager().makePickaxe());
+        plugin.getCrystalManager().showDisplaysFor(player);
     }
 
     private boolean hasItem(Player p, org.bukkit.Material mat) {

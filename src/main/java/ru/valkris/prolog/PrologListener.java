@@ -231,6 +231,12 @@ public class PrologListener implements Listener {
             }
         }
         
+        // Запрещаем взаимодействие в тюрьме
+        if (plugin.getProgressManager().getPhase(uuid).equals("JAIL")) {
+            event.setCancelled(true);
+            return;
+        }
+
         // Клик ЛКМ по блокам и воздуху (для фейк-блоков)
         if (event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK || event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_AIR) {
             org.bukkit.block.Block clicked = event.getClickedBlock();

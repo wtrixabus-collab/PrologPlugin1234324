@@ -86,6 +86,9 @@ public class CrystalManager {
 
         private final Map<UUID, Map<Location, Integer>> miningProgress = new HashMap<>();
     private final Map<UUID, Long> lastHit = new HashMap<>();
+    private final Map<UUID, org.bukkit.boss.BossBar> angerBars = new HashMap<>();
+    private final Map<UUID, Integer> angerLevels = new HashMap<>();
+    private final Map<UUID, Long> throwCooldown = new HashMap<>();
 
     public boolean removeNearestCrystal(Location loc) {
         Location nearest = null;
@@ -248,101 +251,107 @@ public class CrystalManager {
             List<String> lore = new ArrayList<>();
             lore.add(ChatColor.GRAY + "Заряженный кристалл.");
             lore.add(ChatColor.GRAY + "Взрывоопасен при падении!");
-            if (origin != null) {
-                lore.add(ChatColor.BLACK + "loc:" + origin.getBlockX() + "," + origin.getBlockY() + "," + origin.getBlockZ());
-            }
+            meta.setLore(lore);
+            ore.setItemMeta(meta);
+        }
+        return ore;
+    }
             meta.setLore(lore);
             ore.setItemMeta(meta);
         }
         return ore;
     }
 
-    public void handleDrop(PlayerDropItemEvent event) {
-        org.bukkit.entity.Item itemDrop = event.getItemDrop();
-        ItemStack item = itemDrop.getItemStack();
-        Player player = event.getPlayer();
-        
-        if (item.getType() == Material.AMETHYST_SHARD && item.hasItemMeta() && item.getItemMeta().getDisplayName().contains("Электро руда")) {
-            // Читаем локацию из лора
-            Location origin = null;
-            if (item.getItemMeta().getLore() != null) {
-                for (String line : item.getItemMeta().getLore()) {
-                    String plain = ChatColor.stripColor(line);
-                    if (plain.startsWith("loc:")) {
-                        String[] parts = plain.substring(4).split(",");
-                        try {
-                            origin = new Location(player.getWorld(), Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
-                        } catch (Exception ignored) {}
-                    }
+    public void throwCrystal(Player player) {
+        UUID uuid = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        if (now - throwCooldown.getOrDefault(uuid, 0L) < 3000) {
+            player.sendMessage(ChatColor.RED + "Подожди немного перед следующим броском!");
+            return;
+        }
+        throwCooldown.put(uuid, now);
+
+        Item thrown = player.getWorld().dropItem(player.getEyeLocation(), getElectroOre(null));
+        thrown.setVelocity(player.getLocation().getDirection().multiply(0.8));
+        thrown.setPickupDelay(32767);
+        thrown.setPersistent(false);
+
+        new BukkitRunnable() {
+            int ticks = 20;
+            ArmorStand timerHolo = null;
+
+            @Override
+            public void run() {
+                if (!thrown.isValid()) {
+                    if (timerHolo != null) timerHolo.remove();
+                    cancel();
+                    return;
                 }
+
+                if (ticks == 20) {
+                    timerHolo = (ArmorStand) thrown.getWorld().spawnEntity(thrown.getLocation().add(0, 0.5, 0), EntityType.ARMOR_STAND);
+                    timerHolo.setVisible(false);
+                    timerHolo.setGravity(false);
+                    timerHolo.setMarker(true);
+                    timerHolo.setCustomNameVisible(true);
+                    timerHolo.setPersistent(false);
+                    timerHolo.setCustomName(ChatColor.RED + "1.0s");
+                }
+
+                if (timerHolo != null) {
+                    timerHolo.teleport(thrown.getLocation().add(0, 0.5, 0));
+                    timerHolo.setCustomName(ChatColor.RED + String.format(java.util.Locale.US, "%.1fs", ticks / 20.0f));
+                }
+
+                if (ticks <= 0) {
+                    if (timerHolo != null) timerHolo.remove();
+                    Location loc = thrown.getLocation();
+                    World w = loc.getWorld();
+                    
+                    w.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.2f);
+                    w.spawnParticle(Particle.EXPLOSION_LARGE, loc, 2);
+                    w.spawnParticle(Particle.ELECTRIC_SPARK, loc, 50, 0.5, 0.5, 0.5, 0.2);
+
+                    int otherPlayersHit = 0;
+
+                    for (Entity e : w.getNearbyEntities(loc, 4, 4, 4)) {
+                        if (e instanceof Player && !e.hasMetadata("NPC")) {
+                            if (!e.equals(player)) otherPlayersHit++;
+                            org.bukkit.util.Vector dir = e.getLocation().toVector().subtract(loc.toVector()).normalize();
+                            dir.setY(0.6); 
+                            e.setVelocity(dir.multiply(1.1));
+                        }
+                    }
+
+                    thrown.remove();
+                    
+                    // Увеличиваем гнев Старейшины
+                    addAnger(player, otherPlayersHit > 0 ? 5 : 3);
+                    cancel();
+                }
+                ticks--;
             }
-            
-            final Location fOrigin = origin;
-            
-            // Запускаем таймер взрыва
-            new BukkitRunnable() {
-                int ticks = 20;
-                ArmorStand timerHolo = null;
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
 
-                @Override
-                public void run() {
-                    if (!itemDrop.isValid()) {
-                        if (timerHolo != null) timerHolo.remove();
-                        cancel();
-                        return;
-                    }
-
-                    if (ticks == 20) {
-                        timerHolo = (ArmorStand) itemDrop.getWorld().spawnEntity(itemDrop.getLocation().add(0, 0.5, 0), EntityType.ARMOR_STAND);
-                        timerHolo.setVisible(false);
-                        timerHolo.setGravity(false);
-                        timerHolo.setMarker(true);
-                        timerHolo.setCustomNameVisible(true);
-                        timerHolo.setPersistent(false);
-                        timerHolo.setCustomName(ChatColor.RED + "1.0s");
-                    }
-
-                    if (timerHolo != null) {
-                        timerHolo.teleport(itemDrop.getLocation().add(0, 0.5, 0));
-                        timerHolo.setCustomName(ChatColor.RED + String.format(java.util.Locale.US, "%.1fs", ticks / 20.0f));
-                    }
-
-                    if (ticks <= 0) {
-                        if (timerHolo != null) timerHolo.remove();
-                        Location loc = itemDrop.getLocation();
-                        World w = loc.getWorld();
-                        
-                        w.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.2f);
-                        itemDrop.getItemStack().setAmount(0);
-                        w.spawnParticle(Particle.EXPLOSION_LARGE, loc, 2);
-                        w.spawnParticle(Particle.ELECTRIC_SPARK, loc, 50, 0.5, 0.5, 0.5, 0.2);
-
-                        // Откидываем игроков глобально (игнорируя NPC)
-                        for (Entity e : w.getNearbyEntities(loc, 4, 4, 4)) {
-                            if (e instanceof Player && !e.hasMetadata("NPC")) {
-                                org.bukkit.util.Vector dir = e.getLocation().toVector().subtract(loc.toVector()).normalize();
-                                dir.setY(0.6); // подкидываем вверх
-                                e.setVelocity(dir.multiply(1.1));
-                            }
-                        }
-
-                        // Восстанавливаем кристалл
-                        if (fOrigin != null) {
-                            UUID uuid = player.getUniqueId();
-                            if (minedCrystals.containsKey(uuid)) {
-                                minedCrystals.get(uuid).remove(fOrigin);
-                            }
-                            // Перерисовываем ESP
-                            showDisplaysFor(player);
-                            player.sendMessage(ChatColor.RED + "Кристалл взорвался! Тебе придется добыть его заново.");
-                        }
-
-                        itemDrop.remove();
-                        cancel();
-                    }
-                    ticks--;
-                }
-            }.runTaskTimer(plugin, 0L, 1L);
+    private void addAnger(Player player, int amount) {
+        UUID uuid = player.getUniqueId();
+        int current = angerLevels.getOrDefault(uuid, 0) + amount;
+        if (current > 15) current = 15;
+        angerLevels.put(uuid, current);
+        
+        org.bukkit.boss.BossBar bar = angerBars.computeIfAbsent(uuid, k -> {
+            org.bukkit.boss.BossBar b = Bukkit.createBossBar(ChatColor.RED + "Гнев Старейшины", org.bukkit.boss.BarColor.RED, org.bukkit.boss.BarStyle.SEGMENTED_10);
+            b.addPlayer(player);
+            return b;
+        });
+        bar.setProgress(current / 15.0);
+        
+        if (current >= 15) {
+            angerLevels.put(uuid, 0);
+            bar.removePlayer(player);
+            angerBars.remove(uuid);
+            plugin.getProgressManager().jailPlayer(player);
         }
     }
 
@@ -351,6 +360,10 @@ public class CrystalManager {
         minedCrystals.remove(uuid);
         miningProgress.remove(uuid);
         lastHit.remove(uuid);
+        
+        org.bukkit.boss.BossBar bar = angerBars.remove(uuid);
+        if (bar != null) bar.removePlayer(player);
+        
         Map<Location, List<Entity>> myDisplays = activeDisplays.remove(uuid);
         if (myDisplays != null) {
             for (List<Entity> list : myDisplays.values()) {
