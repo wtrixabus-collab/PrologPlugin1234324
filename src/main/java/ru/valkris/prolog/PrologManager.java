@@ -256,6 +256,7 @@ public class PrologManager {
     // ==============================
     private org.bukkit.entity.ArmorStand spawnLocalArmorStand(Player owner, Location loc) {
         org.bukkit.entity.ArmorStand stand = (org.bukkit.entity.ArmorStand) loc.getWorld().spawnEntity(loc, EntityType.ARMOR_STAND);
+        stand.setPersistent(false);
         for (Player p : org.bukkit.Bukkit.getOnlinePlayers()) {
             if (!p.equals(owner)) {
                 p.hideEntity(plugin, stand);

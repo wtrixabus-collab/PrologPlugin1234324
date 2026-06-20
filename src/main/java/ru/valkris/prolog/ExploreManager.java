@@ -44,6 +44,7 @@ public class ExploreManager {
 
     private ArmorStand spawnLocalArmorStand(Player owner, Location loc) {
         ArmorStand stand = (ArmorStand) loc.getWorld().spawnEntity(loc, EntityType.ARMOR_STAND);
+        stand.setPersistent(false);
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!p.equals(owner)) {
                 p.hideEntity(plugin, stand);
