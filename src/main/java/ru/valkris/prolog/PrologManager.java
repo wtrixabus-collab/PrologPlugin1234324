@@ -251,11 +251,7 @@ public class PrologManager {
         Location npcLoc = npc.getEntity().getLocation().clone();
         
         java.util.List<Location> points = new java.util.ArrayList<>();
-        
-        // Создаем стартовую точку и опускаем ее на высоту глаз (Spectator смотрит из глаз сущности)
         Location trueStart = start.clone();
-        
-        points.add(trueStart); // Первая точка - где мы стоим!
         
         java.util.List<String> rawPoints = plugin.getConfig().getStringList("cinematic.points");
         if (rawPoints != null && !rawPoints.isEmpty()) {
@@ -272,16 +268,13 @@ public class PrologManager {
                     ));
                 }
             }
-            // Добавляем возврат обратно, если кастомные точки
-            Location customEnd = trueStart.clone();
-            float[] anglesEnd = CameraUtil.calcAngles(trueStart, npcLoc.clone().add(0, 1.0, 0));
-            customEnd.setYaw(anglesEnd[0]);
-            customEnd.setPitch(anglesEnd[1]);
-            points.add(customEnd);
         } else {
             // Дефолтный полет (блокбастер)
+            // Появляемся сразу в воздухе (без вылета из тела)
             Location up = trueStart.clone().add(0, 5, -3);
             up.setPitch(20f);
+            float[] anglesUp = CameraUtil.calcAngles(up, npcLoc);
+            up.setYaw(anglesUp[0]);
             points.add(up);
             
             Location over = npcLoc.clone().add(5, 4, 5);
@@ -296,17 +289,9 @@ public class PrologManager {
             face.setYaw(anglesFace[0]);
             face.setPitch(anglesFace[1]);
             points.add(face);
-            
-            // Финальная точка - снова где мы стоим!
-            Location end = trueStart.clone();
-            float[] anglesEnd = CameraUtil.calcAngles(trueStart, npcLoc.clone().add(0, 1.0, 0));
-            end.setYaw(anglesEnd[0]);
-            end.setPitch(anglesEnd[1]);
-            points.add(end);
         }
         
-        // Чем больше точек, тем дольше должен быть пролет, чтобы не было "дергано и быстро"
-        // Вычисляем оптимальную длительность: минимум по 2.5 секунды (50 тиков) на каждую точку
+        // Чем больше точек, тем дольше должен быть пролет
         int defaultDuration = points.size() * 50; 
         int duration = plugin.getConfig().getInt("cinematic.duration", defaultDuration);
         
