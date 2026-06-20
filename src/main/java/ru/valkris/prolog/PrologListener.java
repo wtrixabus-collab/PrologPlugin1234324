@@ -139,57 +139,64 @@ public class PrologListener implements Listener {
     //   ПКМ ПО NPC
     // ==============================
     @EventHandler
-    public void onNPCRightClick(NPCRightClickEvent event) {
+    public void onNPCRightClick(net.citizensnpcs.api.event.NPCRightClickEvent event) {
         Player player = event.getClicker();
         UUID uuid = player.getUniqueId();
         PrologManager pm = plugin.getPrologManager();
         ExploreManager em = plugin.getExploreManager();
-        NPC npc = event.getNPC();
-        
+        net.citizensnpcs.api.npc.NPC npc = event.getNPC();
+
         int strangerId = plugin.getConfig().getInt("npc.stranger_id", 1);
         int elderId    = plugin.getConfig().getInt("npc.elder_id", 2);
         
-        // Фаза кирки — вернулся к Старейшине с киркой
-        if (em.hasPickaxe(uuid) && npc.getId() == elderId) {
-            if (plugin.getProgressManager().getPhase(uuid).equals("HAS_PICKAXE")) {
-                em.cleanupPlayer(uuid);
-                plugin.getPrologManager().startPickaxeElderDialog(player);
-                return;
+        if (pm.isInDialog(uuid)) return;
+
+        String phase = plugin.getProgressManager().getPhase(uuid);
+
+        if (npc.getId() == strangerId) {
+            if (phase.equals("START")) {
+                pm.startNPCDialog(player, "stranger");
+            } else if (phase.equals("NONE") || phase.equals("COMPLETED")) {
+                // Игнорируем
+            } else {
+                player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Он не хочет сейчас разговаривать. *");
             }
-        }
-        
-        // Финальный диалог после сбора кристаллов
-        if (plugin.getProgressManager().getPhase(uuid).equals("CRYSTALS_COLLECTED") && npc.getId() == elderId) {
-            plugin.getPrologManager().startVictoryElderDialog(player);
             return;
         }
-        
-        // Квест раскопки — не даём говорить, пока не принесёт кирку
-        if (em.isInDigQuest(uuid) && npc.getId() == elderId) {
-            player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Сначала принеси то, что нашёл под дёрном... *");
-            return;
-        }
-        
-        // Фаза осмотра — только Старейшина
-        if ((em.isInExplore(uuid) || em.isExploreComplete(uuid)) && npc.getId() == elderId) {
-            if (!em.isExploreComplete(uuid)) {
-                // Осмотр ещё не завершён
-                player.sendMessage(org.bukkit.ChatColor.GRAY.toString()
-                + org.bukkit.ChatColor.ITALIC
-                + "* Сначала осмотри лагерь... *");
-                return;
+
+        if (npc.getId() == elderId) {
+            switch (phase) {
+                case "GO_TO_ELDER":
+                    pm.startNPCDialog(player, "elder");
+                    break;
+                case "WAIT_POTION":
+                    player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Выпей зелье, пока не стало хуже... *");
+                    break;
+                case "EXPLORE":
+                    if (!em.isExploreComplete(uuid)) {
+                        player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Сначала осмотри лагерь... *");
+                    } else {
+                        em.cleanupPlayer(uuid);
+                        pm.startFinalElderDialog(player);
+                    }
+                    break;
+                case "DIG":
+                    player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Сначала принеси то, что нашёл под дёрном... *");
+                    break;
+                case "HAS_PICKAXE":
+                    em.cleanupPlayer(uuid);
+                    pm.startPickaxeElderDialog(player);
+                    break;
+                case "MINE_CRYSTALS":
+                    player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Собери 5 электро руд... *");
+                    break;
+                case "CRYSTALS_COLLECTED":
+                    pm.startVictoryElderDialog(player);
+                    break;
+                case "HAS_DYNAMITE":
+                    player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Пора взорвать барьер... *");
+                    break;
             }
-            // Осмотр завершён — финальный диалог
-            em.cleanupPlayer(uuid);
-            pm.startFinalElderDialog(player);
-            return;
-        }
-        
-        // Начальная фаза пролога — но только если НЕ в фазе осмотра/раскопок
-        if (pm.isInProlog(uuid) && !pm.isInDialog(uuid)) {
-            if (npc.getId() == strangerId)   pm.startNPCDialog(player, "stranger");
-            else if (npc.getId() == elderId) pm.startNPCDialog(player, "elder");
-            return;
         }
     }
     

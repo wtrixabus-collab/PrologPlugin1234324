@@ -417,15 +417,17 @@ public class PrologManager {
     //   БАР "ПОДОЙДИ К NPC"
     // ==============================
     public void startNpcBar(Player player, String role) {
-        String text = role.equals("stranger")
-                ? ChatColor.AQUA + "[ Подойди к незнакомцу и нажми ПКМ ]"
-                : ChatColor.GOLD + "[ Подойди к Старейшине и нажми ПКМ ]";
-        new BukkitRunnable() {
+        UUID uuid = player.getUniqueId();
+        String initialPhase = plugin.getProgressManager().getPhase(uuid);
+        
+        new org.bukkit.scheduler.BukkitRunnable() {
             @Override public void run() {
-                if (!player.isOnline())                       { cancel(); return; }
-                if (inDialog.contains(player.getUniqueId()))  { cancel(); return; }
-                if (!inProlog.contains(player.getUniqueId())) { cancel(); return; }
-                sendBar(player, text);
+                if (!player.isOnline() || inDialog.contains(uuid) || !plugin.getProgressManager().getPhase(uuid).equals(initialPhase)) {
+                    cancel();
+                    return;
+                }
+                String name = role.equals("stranger") ? "Незнакомцу" : "Старейшине";
+                sendBar(player, org.bukkit.ChatColor.GOLD + "[ Подойди к " + name + " и нажми ПКМ ]");
             }
         }.runTaskTimer(plugin, 0L, 20L);
     }
