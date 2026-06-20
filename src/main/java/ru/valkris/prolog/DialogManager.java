@@ -149,13 +149,44 @@ public class DialogManager implements Listener {
         
         Inventory inv = Bukkit.createInventory(null, 27, ChatColor.DARK_GRAY + "Выбери ответ:");
 
-        // Фон меню
-        ItemStack glass = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
+        // Затемняем фон полностью черным стеклом
+        ItemStack glass = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
         ItemMeta gMeta = glass.getItemMeta();
         if (gMeta != null) {
             gMeta.setDisplayName(" ");
             glass.setItemMeta(gMeta);
         }
+        for (int i = 0; i < 27; i++) inv.setItem(i, glass);
+
+        // Кнопка 1 (Слева)
+        ItemStack choice1 = new ItemStack(Material.PAPER);
+        ItemMeta meta1 = choice1.getItemMeta();
+        if (meta1 != null) {
+            meta1.setDisplayName(ChatColor.GREEN.toString() + ChatColor.BOLD + "1. Кто ты? Что это за место?");
+            meta1.setLore(Arrays.asList(ChatColor.GRAY + "Нажми ЛКМ, чтобы спросить"));
+            // CustomModelData для ресурс-пака
+            meta1.setCustomModelData(1001);
+            choice1.setItemMeta(meta1);
+        }
+        
+        // Кнопка 2 (Справа)
+        ItemStack choice2 = new ItemStack(Material.PAPER);
+        ItemMeta meta2 = choice2.getItemMeta();
+        if (meta2 != null) {
+            meta2.setDisplayName(ChatColor.AQUA.toString() + ChatColor.BOLD + "2. Как долго ты здесь?");
+            meta2.setLore(Arrays.asList(ChatColor.GRAY + "Нажми ЛКМ, чтобы спросить"));
+            // CustomModelData для ресурс-пака
+            meta2.setCustomModelData(1002);
+            choice2.setItemMeta(meta2);
+        }
+        
+        // Расставляем по бокам
+        inv.setItem(11, choice1);
+        inv.setItem(15, choice2);
+        
+        player.openInventory(inv);
+        player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
+    }
         for (int i = 0; i < 27; i++) inv.setItem(i, glass);
 
         // Кнопка 1
@@ -194,7 +225,7 @@ public class DialogManager implements Listener {
             if (!waitingForChoice.containsKey(player.getUniqueId())) return;
             
             ItemStack item = event.getCurrentItem();
-            if (item != null && item.getType() == Material.BOOK) {
+            if (item != null && item.getType() == Material.PAPER && item.hasItemMeta() && item.getItemMeta().hasCustomModelData()) {
                 if (item.getItemMeta() != null) {
                     String name = item.getItemMeta().getDisplayName();
                     String choice = name.contains("1.") ? "1" : "2";
