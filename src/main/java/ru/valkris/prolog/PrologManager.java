@@ -221,7 +221,6 @@ public class PrologManager {
     private void smoothLookAtNpc(Player player, String role) {
         UUID uuid = player.getUniqueId();
 
-        // К старейшине — без анимации камеры, просто подсказка
         if (role.equals("elder")) {
             freeMove.add(uuid);
             player.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOW);
@@ -229,7 +228,6 @@ public class PrologManager {
             return;
         }
 
-        // К незнакомцу — делаем КИНЕМАТОГРАФИЧНЫЙ ПРОЛЁТ
         int npcId = plugin.getConfig().getInt("npc.stranger_id", 1);
         net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(npcId);
         if (npc == null || !npc.isSpawned()) {
@@ -242,48 +240,43 @@ public class PrologManager {
 
         cameraLock.add(uuid);
 
-        Location start = player.getLocation().clone();
-        Location npcLoc = npc.getEntity().getLocation().clone();
-        
-        // Создаем точки для пролета камеры (блокбастер!)
+        java.util.List<String> rawPoints = plugin.getConfig().getStringList("cinematic.points");
+        if (rawPoints == null || rawPoints.isEmpty()) {
+            // Если точки не настроены — просто плавно поворачиваем голову (стандартно)
+            Location npcLoc = npc.getEntity().getLocation().add(0, 1.0, 0);
+            float[] angles = CameraUtil.calcAngles(player.getLocation(), npcLoc);
+            plugin.getCameraUtil().smoothRotate(player, angles[0], angles[1], 50, () -> {
+                cameraLock.remove(uuid);
+                spawnArrow(player, npc);
+                showNpcHint(player, role);
+            });
+            return;
+        }
+
+        // Если точки есть — делаем настраиваемый пролет
         java.util.List<Location> points = new java.util.ArrayList<>();
-        points.add(start); // Старт из глаз
+        org.bukkit.World world = player.getWorld();
+        for (String s : rawPoints) {
+            String[] parts = s.split(",");
+            if (parts.length >= 5) {
+                points.add(new Location(world, 
+                    Double.parseDouble(parts[0]), 
+                    Double.parseDouble(parts[1]), 
+                    Double.parseDouble(parts[2]), 
+                    Float.parseFloat(parts[3]), 
+                    Float.parseFloat(parts[4])
+                ));
+            }
+        }
         
-        // Взлетаем вверх и немного назад
-        Location up = start.clone().add(0, 5, -3);
-        up.setPitch(20f);
-        points.add(up);
+        Location end = points.get(points.size() - 1).clone();
         
-        // Пролетаем над лагерем в сторону NPC
-        Location over = npcLoc.clone().add(5, 4, 5);
-        float[] anglesOver = CameraUtil.calcAngles(over, npcLoc);
-        over.setYaw(anglesOver[0]);
-        over.setPitch(anglesOver[1]);
-        points.add(over);
+        int duration = plugin.getConfig().getInt("cinematic.duration", 140);
         
-        // Подлетаем к лицу NPC
-        Location face = npcLoc.clone().add(npcLoc.getDirection().multiply(2));
-        face.add(0, 1.5, 0);
-        float[] anglesFace = CameraUtil.calcAngles(face, npcLoc.clone().add(0, 1.5, 0));
-        face.setYaw(anglesFace[0]);
-        face.setPitch(anglesFace[1]);
-        points.add(face);
-        
-        // Возвращаемся обратно в игрока
-        float[] anglesEnd = CameraUtil.calcAngles(start, npcLoc);
-        Location end = start.clone();
-        end.setYaw(anglesEnd[0]);
-        end.setPitch(anglesEnd[1]);
-        points.add(end);
-        
-        // 140 тиков = 7 секунд красивого полета
-        plugin.getCameraUtil().playCinematic(player, points, 140, () -> {
+        plugin.getCameraUtil().playCinematic(player, points, duration, () -> {
             cameraLock.remove(uuid);
             spawnArrow(player, npc);
             showNpcHint(player, role);
-            
-            // Гарантируем, что игрок вернулся в приключение и на место
-            player.setGameMode(org.bukkit.GameMode.ADVENTURE);
             player.teleport(end);
         });
     }

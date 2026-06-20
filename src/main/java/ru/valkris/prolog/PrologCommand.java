@@ -90,6 +90,25 @@ public class PrologCommand implements CommandExecutor {
 
         switch (sub) {
 
+            case "cam_add": {
+                if (!(sender instanceof Player)) return true;
+                Player p = (Player) sender;
+                java.util.List<String> points = plugin.getConfig().getStringList("cinematic.points");
+                org.bukkit.Location l = p.getLocation();
+                String formatted = String.format(java.util.Locale.US, "%.2f,%.2f,%.2f,%.1f,%.1f", l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch());
+                points.add(formatted);
+                plugin.getConfig().set("cinematic.points", points);
+                plugin.saveConfig();
+                p.sendMessage(ChatColor.GREEN + "✔ Точка добавлена! Всего точек: " + points.size());
+                return true;
+            }
+            case "cam_clear": {
+                plugin.getConfig().set("cinematic.points", new java.util.ArrayList<String>());
+                plugin.saveConfig();
+                sender.sendMessage(ChatColor.YELLOW + "Все точки камеры удалены! Камера будет просто плавно поворачивать голову.");
+                return true;
+            }
+
             case "glava1": {
                 Player target = getTarget(sender, args);
                 if (target == null) return true;
@@ -191,6 +210,8 @@ public class PrologCommand implements CommandExecutor {
         sender.sendMessage(ChatColor.YELLOW + "/prolog reset "  + ChatColor.GRAY + "[игрок] — сбросить прогресс");
         sender.sendMessage(ChatColor.GREEN  + "/setobject <lantern|skull|dig|chest> " + ChatColor.GRAY + "— установить объект");
         sender.sendMessage(ChatColor.LIGHT_PURPLE + "/prolog raskopki " + ChatColor.GRAY + "[игрок] — скип к раскопкам");
+        sender.sendMessage(ChatColor.GOLD + "/prolog cam_add " + ChatColor.GRAY + "— добавить точку камеры");
+        sender.sendMessage(ChatColor.GOLD + "/prolog cam_clear " + ChatColor.GRAY + "— очистить точки камеры");
     }
 
     private Player getTarget(CommandSender sender, String[] args) {
