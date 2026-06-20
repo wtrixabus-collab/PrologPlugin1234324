@@ -153,24 +153,6 @@ public class MenuManager implements Listener {
         player.openInventory(inv);
         player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
     }
-        for (int i = 0; i < 27; i++) inv.setItem(i, glass);
-
-        boolean hidden = hiddenPlayers.contains(player.getUniqueId());
-        Material dyeMat = hidden ? Material.LIME_DYE : Material.WHITE_DYE;
-        String stateStr = hidden ? ChatColor.GREEN + "ВКЛ" : ChatColor.WHITE + "ВЫКЛ";
-
-        ItemStack hideItem = new ItemStack(dyeMat);
-        ItemMeta meta = hideItem.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(ChatColor.AQUA + "Скрыть игроков: " + stateStr);
-            meta.setLore(Arrays.asList(ChatColor.GRAY + "Скрывает других игроков,", ChatColor.GRAY + "чтобы они не мешали квестам."));
-            hideItem.setItemMeta(meta);
-        }
-        
-        inv.setItem(13, hideItem);
-        player.openInventory(inv);
-        player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
-    }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {

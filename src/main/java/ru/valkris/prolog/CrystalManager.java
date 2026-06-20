@@ -256,11 +256,6 @@ public class CrystalManager {
         }
         return ore;
     }
-            meta.setLore(lore);
-            ore.setItemMeta(meta);
-        }
-        return ore;
-    }
 
     public void throwCrystal(Player player) {
         UUID uuid = player.getUniqueId();
