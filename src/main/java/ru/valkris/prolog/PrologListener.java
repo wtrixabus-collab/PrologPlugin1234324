@@ -244,7 +244,7 @@ public class PrologListener implements Listener {
     //   ВЫБОР (ЛКМ ИЛИ ПКМ ПО ВОЗДУХУ)
     // ==============================
     @EventHandler
-    public void onChoiceClick(PlayerInteractEvent event) {
+    public void onInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         if (plugin.getPrologManager().hasActiveChoice(player.getUniqueId())) {
             event.setCancelled(true);
@@ -258,10 +258,7 @@ public class PrologListener implements Listener {
             return; // Чтобы не отрабатывала логика секреток во время диалога
         }
         
-        // ... остальной код onInteract ...
         if (event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) return;
-        
-        Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         ExploreManager em = plugin.getExploreManager();
         
