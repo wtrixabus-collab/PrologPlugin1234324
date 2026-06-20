@@ -187,32 +187,6 @@ public class DialogManager implements Listener {
         player.openInventory(inv);
         player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
     }
-        for (int i = 0; i < 27; i++) inv.setItem(i, glass);
-
-        // Кнопка 1
-        ItemStack choice1 = new ItemStack(Material.BOOK);
-        ItemMeta meta1 = choice1.getItemMeta();
-        if (meta1 != null) {
-            meta1.setDisplayName(ChatColor.GREEN.toString() + ChatColor.BOLD + "1. Кто ты? Что это за место?");
-            meta1.setLore(Arrays.asList(ChatColor.GRAY + "Нажми ЛКМ, чтобы выбрать"));
-            choice1.setItemMeta(meta1);
-        }
-        
-        // Кнопка 2
-        ItemStack choice2 = new ItemStack(Material.BOOK);
-        ItemMeta meta2 = choice2.getItemMeta();
-        if (meta2 != null) {
-            meta2.setDisplayName(ChatColor.AQUA.toString() + ChatColor.BOLD + "2. Как долго ты здесь?");
-            meta2.setLore(Arrays.asList(ChatColor.GRAY + "Нажми ЛКМ, чтобы выбрать"));
-            choice2.setItemMeta(meta2);
-        }
-        
-        inv.setItem(11, choice1);
-        inv.setItem(15, choice2);
-        
-        player.openInventory(inv);
-        player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
-    }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
