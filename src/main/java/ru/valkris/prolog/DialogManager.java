@@ -70,8 +70,6 @@ public class DialogManager implements Listener {
         ItemMeta pMeta = pointer.getItemMeta(); pMeta.setDisplayName(ChatColor.YELLOW + "▼ ВАШ РЕЗУЛЬТАТ ▼"); pointer.setItemMeta(pMeta);
         inv.setItem(4, pointer);
         
-        player.openInventory(inv);
-        
         ItemStack winItem = new ItemStack(Material.LIME_STAINED_GLASS_PANE);
         ItemMeta wM = winItem.getItemMeta(); wM.setDisplayName(ChatColor.GREEN + "УСПЕХ"); winItem.setItemMeta(wM);
         
@@ -84,50 +82,58 @@ public class DialogManager implements Listener {
             track.add(r.nextBoolean() ? winItem : loseItem);
         }
         
-        new org.bukkit.scheduler.BukkitRunnable() {
-            int ticks = 0;
-            int offset = 0;
-            int delay = 1;
-            int wait = 0;
-            @Override
-            public void run() {
-                if (!player.isOnline()) { cancel(); return; }
-                String openTitle = ChatColor.stripColor(player.getOpenInventory().getTitle());
-                if (!openTitle.equals("Рулетка...")) { cancel(); return; }
-                
-                if (wait > 0) { wait--; return; }
-                
-                for (int i = 0; i < 9; i++) {
-                    inv.setItem(9 + i, track.get((offset + i) % track.size()));
-                }
-                player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
-                
-                offset++;
-                ticks++;
-                
-                if (ticks > 30) delay = 2;
-                if (ticks > 40) delay = 3;
-                if (ticks > 45) delay = 5;
-                
-                if (ticks >= 50) {
-                    cancel();
-                    ItemStack result = inv.getItem(13);
-                    boolean won = result != null && result.getType() == Material.LIME_STAINED_GLASS_PANE;
+        // Открытие инвентаря с задержкой в 1 тик решает рассинхрон клиента и сервера
+        player.closeInventory();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline()) return;
+            player.openInventory(inv);
+            
+            new org.bukkit.scheduler.BukkitRunnable() {
+                int ticks = 0;
+                int offset = 0;
+                int delay = 1;
+                int wait = 0;
+                @Override
+                public void run() {
+                    if (!player.isOnline()) { cancel(); return; }
+                    String openTitle = ChatColor.stripColor(player.getOpenInventory().getTitle());
+                    if (!openTitle.equals("Рулетка...")) { cancel(); return; }
                     
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        if (won) {
-                            plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
-                            player.closeInventory();
-                            plugin.getPrologManager().winDeception(player);
-                        } else {
-                            plugin.getProgressManager().setPhase(player.getUniqueId(), "LOSING_ROULETTE");
-                            player.closeInventory();
-                            plugin.getPrologManager().loseDeception(player);
-                        }
-                    }, 30L);
+                    if (wait > 0) { wait--; return; }
+                    
+                    for (int i = 0; i < 9; i++) {
+                        inv.setItem(9 + i, track.get((offset + i) % track.size()));
+                    }
+                    player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
+                    
+                    offset++;
+                    ticks++;
+                    
+                    if (ticks > 30) delay = 2;
+                    if (ticks > 40) delay = 3;
+                    if (ticks > 45) delay = 5;
+                    
+                    if (ticks >= 50) {
+                        cancel();
+                        ItemStack result = inv.getItem(13);
+                        boolean won = result != null && result.getType() == Material.LIME_STAINED_GLASS_PANE;
+                        
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            if (won) {
+                                plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
+                                player.closeInventory();
+                                plugin.getPrologManager().winDeception(player);
+                            } else {
+                                plugin.getProgressManager().setPhase(player.getUniqueId(), "LOSING_ROULETTE");
+                                player.closeInventory();
+                                plugin.getPrologManager().loseDeception(player);
+                            }
+                        }, 30L);
+                    }
                 }
-            }
-        }.runTaskTimer(plugin, 0L, 1L);
+            }.runTaskTimer(plugin, 1L, 1L);
+            
+        }, 2L);
     }
 
     public void waitForChoice(Player player, String stage) {
