@@ -134,14 +134,16 @@ public class CrystalManager {
                 plugin.getPacketManager().setBlockLocal(player, loc, Material.STONE);
                 continue;
             }
-            if (myDisplays.containsKey(loc)) continue;
             
-            plugin.getPacketManager().setBlockLocal(player, loc, Material.AMETHYST_CLUSTER);
+            // Восстанавливаем реальный блок из мира (так как они уже расставлены по карте физически)
+            plugin.getPacketManager().restoreBlock(player, loc);
+            
+            if (myDisplays.containsKey(loc)) continue;
 
             List<Entity> ents = new ArrayList<>();
             World w = loc.getWorld();
 
-            ArmorStand text = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 1.3, 0.5), EntityType.ARMOR_STAND);
+            ArmorStand text = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 1.0, 0.5), EntityType.ARMOR_STAND);
             text.setVisible(false);
             text.setGravity(false);
             text.setMarker(true);
@@ -150,13 +152,13 @@ public class CrystalManager {
             text.setPersistent(false);
             ents.add(text);
 
-            // Надежная кирка через ArmorStand на голове
-            ArmorStand pickaxeHolo = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 0.2, 0.5), EntityType.ARMOR_STAND);
-            pickaxeHolo.setVisible(false);
+            // Парящий предмет кирки
+            Item pickaxeHolo = w.dropItem(loc.clone().add(0.5, 1.4, 0.5), new ItemStack(Material.IRON_PICKAXE));
             pickaxeHolo.setGravity(false);
-            pickaxeHolo.setMarker(true);
+            pickaxeHolo.setVelocity(new org.bukkit.util.Vector(0,0,0));
+            pickaxeHolo.setPickupDelay(32767);
             pickaxeHolo.setPersistent(false);
-            pickaxeHolo.getEquipment().setHelmet(new ItemStack(Material.IRON_PICKAXE));
+            pickaxeHolo.setInvulnerable(true);
             ents.add(pickaxeHolo);
 
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -186,11 +188,6 @@ public class CrystalManager {
         
         UUID uuid = player.getUniqueId();
         
-        // Кулдаун ударов
-        long now = System.currentTimeMillis();
-        if (now - lastHit.getOrDefault(uuid, 0L) < 300) return true;
-        lastHit.put(uuid, now);
-
         Set<Location> myMined = minedCrystals.computeIfAbsent(uuid, k -> new HashSet<>());
         if (myMined.contains(target)) return true; 
         
@@ -200,28 +197,14 @@ public class CrystalManager {
             return true;
         }
         
-        Map<Location, Integer> prog = miningProgress.computeIfAbsent(uuid, k -> new HashMap<>());
-        int hits = prog.getOrDefault(target, 0) + 1;
-        
-        if (hits < 4) {
-            prog.put(target, hits);
-            player.playSound(target, Sound.BLOCK_AMETHYST_CLUSTER_HIT, 1.0f, 1.0f + (hits * 0.1f));
-            player.spawnParticle(Particle.BLOCK_CRACK, target.clone().add(0.5, 0.5, 0.5), 15, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_CLUSTER));
-            return true;
-        }
-        
-        // Добыли!
-        prog.remove(target);
+        // Добыли! (Один реальный слом блока = 1 руда)
         myMined.add(target);
         plugin.getPacketManager().setBlockLocal(player, target, Material.STONE);
         
         player.playSound(target, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.0f, 1.0f);
         player.spawnParticle(Particle.BLOCK_CRACK, target.clone().add(0.5, 0.5, 0.5), 40, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_CLUSTER));
         
-        
-        // Выдаем руду
         player.getInventory().addItem(getElectroOre(target));
-
         
         Map<Location, List<Entity>> myDisplays = activeDisplays.get(uuid);
         if (myDisplays != null && myDisplays.containsKey(target)) {
@@ -318,6 +301,7 @@ public class CrystalManager {
                         World w = loc.getWorld();
                         
                         w.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.2f);
+                        itemDrop.getItemStack().setAmount(0);
                         w.spawnParticle(Particle.EXPLOSION_LARGE, loc, 2);
                         w.spawnParticle(Particle.ELECTRIC_SPARK, loc, 50, 0.5, 0.5, 0.5, 0.2);
 
