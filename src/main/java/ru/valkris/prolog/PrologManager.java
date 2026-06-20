@@ -251,7 +251,11 @@ public class PrologManager {
         Location npcLoc = npc.getEntity().getLocation().clone();
         
         java.util.List<Location> points = new java.util.ArrayList<>();
-        points.add(start); // Первая точка - где мы стоим!
+        
+        // Создаем стартовую точку и опускаем ее на высоту глаз (Spectator смотрит из глаз сущности)
+        Location trueStart = start.clone();
+        
+        points.add(trueStart); // Первая точка - где мы стоим!
         
         java.util.List<String> rawPoints = plugin.getConfig().getStringList("cinematic.points");
         if (rawPoints != null && !rawPoints.isEmpty()) {
@@ -268,9 +272,15 @@ public class PrologManager {
                     ));
                 }
             }
+            // Добавляем возврат обратно, если кастомные точки
+            Location customEnd = trueStart.clone();
+            float[] anglesEnd = CameraUtil.calcAngles(trueStart, npcLoc.clone().add(0, 1.0, 0));
+            customEnd.setYaw(anglesEnd[0]);
+            customEnd.setPitch(anglesEnd[1]);
+            points.add(customEnd);
         } else {
             // Дефолтный полет (блокбастер)
-            Location up = start.clone().add(0, 5, -3);
+            Location up = trueStart.clone().add(0, 5, -3);
             up.setPitch(20f);
             points.add(up);
             
@@ -286,16 +296,19 @@ public class PrologManager {
             face.setYaw(anglesFace[0]);
             face.setPitch(anglesFace[1]);
             points.add(face);
+            
+            // Финальная точка - снова где мы стоим!
+            Location end = trueStart.clone();
+            float[] anglesEnd = CameraUtil.calcAngles(trueStart, npcLoc.clone().add(0, 1.0, 0));
+            end.setYaw(anglesEnd[0]);
+            end.setPitch(anglesEnd[1]);
+            points.add(end);
         }
         
-        // Финальная точка - снова где мы стоим!
-        Location end = start.clone();
-        float[] anglesEnd = CameraUtil.calcAngles(start, npcLoc.clone().add(0, 1.0, 0));
-        end.setYaw(anglesEnd[0]);
-        end.setPitch(anglesEnd[1]);
-        points.add(end);
-        
-        int duration = plugin.getConfig().getInt("cinematic.duration", 140);
+        // Чем больше точек, тем дольше должен быть пролет, чтобы не было "дергано и быстро"
+        // Вычисляем оптимальную длительность: минимум по 2.5 секунды (50 тиков) на каждую точку
+        int defaultDuration = points.size() * 50; 
+        int duration = plugin.getConfig().getInt("cinematic.duration", defaultDuration);
         
         plugin.getCameraUtil().playCinematic(player, points, duration, () -> {
             cameraLock.remove(uuid);
@@ -312,7 +325,11 @@ public class PrologManager {
             
             // На всякий случай еще раз жестко ставим Adventure и точную позицию
             player.setGameMode(org.bukkit.GameMode.ADVENTURE);
-            player.teleport(end);
+            Location finalLoc = start.clone();
+            float[] finalAngles = CameraUtil.calcAngles(finalLoc, npcLoc.clone().add(0, 1.0, 0));
+            finalLoc.setYaw(finalAngles[0]);
+            finalLoc.setPitch(finalAngles[1]);
+            player.teleport(finalLoc);
         });
     }
 

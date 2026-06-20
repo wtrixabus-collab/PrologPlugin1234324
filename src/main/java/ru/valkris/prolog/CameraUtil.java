@@ -118,12 +118,28 @@ public class CameraUtil {
         org.bukkit.GameMode oldMode = player.getGameMode();
         player.setGameMode(org.bukkit.GameMode.SPECTATOR);
 
+        // Создаем сущность-камеру. Клиент майнкрафта автоматически сглаживает (интерполирует)
+        // движения других сущностей, выдавая настоящие 60+ FPS, в отличие от телепортов самого игрока.
+        org.bukkit.entity.ArmorStand cam = (org.bukkit.entity.ArmorStand) points.get(0).getWorld().spawnEntity(points.get(0), org.bukkit.entity.EntityType.ARMOR_STAND);
+        cam.setVisible(false);
+        cam.setGravity(false);
+        cam.setInvulnerable(true);
+        cam.setBasePlate(false);
+        cam.setPersistent(false);
+
+        // Заставляем игрока смотреть из глаз этой сущности
+        player.setSpectatorTarget(cam);
+
         new BukkitRunnable() {
             int step = 0;
 
             @Override
             public void run() {
-                if (!player.isOnline()) { cancel(); return; }
+                if (!player.isOnline()) { 
+                    cam.remove();
+                    cancel(); 
+                    return; 
+                }
 
                 step++;
                 float t = (float) step / durationTicks;
@@ -153,9 +169,18 @@ public class CameraUtil {
                 float pitch = (float) catmullRom(localT, p0.getPitch(), p1.getPitch(), p2.getPitch(), p3.getPitch());
 
                 Location frame = new Location(p1.getWorld(), x, y, z, yaw, pitch);
-                player.teleport(frame);
+                
+                // Телепортируем сущность-камеру
+                cam.teleport(frame);
+                
+                // Проверяем, не сбросился ли Spectator Mode
+                if (player.getSpectatorTarget() != cam) {
+                    player.setSpectatorTarget(cam);
+                }
 
                 if (step >= durationTicks) {
+                    player.setSpectatorTarget(null);
+                    cam.remove();
                     player.setGameMode(oldMode);
                     if (onFinish != null) onFinish.run();
                     cancel();
