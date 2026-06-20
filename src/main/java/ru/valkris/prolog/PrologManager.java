@@ -1227,8 +1227,7 @@ public class PrologManager {
                 title.append(ChatColor.DARK_GRAY).append("  ").append(text).append("  ");
             }
             if (i < choice.options.length - 2) {
-                title.append("
-"); // Перенос строки (в Title/Subtitle работает на Paper)
+                title.append("\n"); // Перенос строки (в Title/Subtitle работает на Paper)
             }
         }
         
