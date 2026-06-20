@@ -577,7 +577,7 @@ public class ExploreManager {
         new BukkitRunnable() {
             double angle = 0;
             @Override public void run() {
-                if (!player.isOnline() || !hasPickaxe.contains(uuid)) {
+                if (!player.isOnline() || !hasPickaxe.contains(uuid) || !plugin.getProgressManager().getPhase(uuid).equals("HAS_PICKAXE")) {
                     plugin.getPacketManager().setGlowingLocal(player, elder.getEntity(), false);
                     stand.remove(); objectArrows.remove(key); cancel(); return;
                 }

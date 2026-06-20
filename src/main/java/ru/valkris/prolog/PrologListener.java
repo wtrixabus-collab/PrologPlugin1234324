@@ -151,8 +151,16 @@ public class PrologListener implements Listener {
 
         // Фаза кирки — вернулся к Старейшине с киркой
         if (em.hasPickaxe(uuid) && npc.getId() == elderId) {
-            em.cleanupPlayer(uuid);
-            plugin.getPrologManager().startPickaxeElderDialog(player);
+            if (plugin.getProgressManager().getPhase(uuid).equals("HAS_PICKAXE")) {
+                em.cleanupPlayer(uuid);
+                plugin.getPrologManager().startPickaxeElderDialog(player);
+                return;
+            }
+        }
+
+        // Финальный диалог после сбора кристаллов
+        if (plugin.getProgressManager().getPhase(uuid).equals("CRYSTALS_COLLECTED") && npc.getId() == elderId) {
+            plugin.getPrologManager().startVictoryElderDialog(player);
             return;
         }
 
@@ -223,14 +231,24 @@ public class PrologListener implements Listener {
             }
         }
 
-        // Клик ЛКМ по блокам
-        if (event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK) {
+        // Клик ЛКМ по блокам и воздуху (для фейк-блоков)
+        if (event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK || event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_AIR) {
             org.bukkit.block.Block clicked = event.getClickedBlock();
-            if (clicked != null) {
-                if (em.isInDigQuest(uuid) && em.onDirtDamage(player, clicked)) {
+            Location loc = clicked != null ? clicked.getLocation() : (player.getTargetBlockExact(4) != null ? player.getTargetBlockExact(4).getLocation() : null);
+            
+            if (loc != null) {
+                if (em.isInDigQuest(uuid) && clicked != null && em.onDirtDamage(player, clicked)) {
                     event.setCancelled(true);
                     return;
                 }
+                if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS")) {
+                    if (plugin.getCrystalManager().tryMineCrystal(player, loc)) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                }
+            }
+        }
                 if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS") && plugin.getCrystalManager().isCrystal(clicked.getLocation())) {
                     if (plugin.getCrystalManager().tryMineCrystal(player, clicked)) {
                         event.setCancelled(true);

@@ -105,11 +105,11 @@ public class PrologCommand implements CommandExecutor {
                 if (!(sender instanceof Player)) return true;
                 Player p = (Player) sender;
                 org.bukkit.block.Block target = p.getTargetBlockExact(10);
-                if (target == null) return true;
-                if (plugin.getCrystalManager().removeCrystal(target.getLocation())) {
-                    sender.sendMessage(org.bukkit.ChatColor.GREEN + "Кристалл удален!");
+                org.bukkit.Location loc = target != null ? target.getLocation() : p.getLocation();
+                if (plugin.getCrystalManager().removeNearestCrystal(loc)) {
+                    sender.sendMessage(org.bukkit.ChatColor.GREEN + "Ближайший кристалл удален!");
                 } else {
-                    sender.sendMessage(org.bukkit.ChatColor.RED + "Это не кристалл.");
+                    sender.sendMessage(org.bukkit.ChatColor.RED + "Рядом нет кристаллов.");
                 }
                 return true;
             }

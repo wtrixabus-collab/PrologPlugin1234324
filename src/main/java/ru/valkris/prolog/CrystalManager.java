@@ -84,12 +84,32 @@ public class CrystalManager {
         showDisplaysFor(player);
     }
 
+        private final Map<UUID, Map<Location, Integer>> miningProgress = new HashMap<>();
+    private final Map<UUID, Long> lastHit = new HashMap<>();
+
+    public boolean removeNearestCrystal(Location loc) {
+        Location nearest = null;
+        double minDist = 4.0;
+        for (Location c : crystals) {
+            if (c.getWorld().equals(loc.getWorld())) {
+                double d = c.distance(loc);
+                if (d < minDist) {
+                    minDist = d;
+                    nearest = c;
+                }
+            }
+        }
+        if (nearest != null) {
+            return removeCrystal(nearest);
+        }
+        return false;
+    }
+
     public void showDisplaysFor(Player player) {
         UUID uuid = player.getUniqueId();
         Map<Location, List<Entity>> myDisplays = activeDisplays.computeIfAbsent(uuid, k -> new HashMap<>());
         Set<Location> myMined = minedCrystals.computeIfAbsent(uuid, k -> new HashSet<>());
 
-        // Action bar timer
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -99,27 +119,29 @@ public class CrystalManager {
                 }
                 int mined = minedCrystals.computeIfAbsent(player.getUniqueId(), k -> new HashSet<>()).size();
                 player.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR, new net.md_5.bungee.api.chat.TextComponent(org.bukkit.ChatColor.LIGHT_PURPLE + "Добудь " + mined + "/5 электро руд"));
+                
+                // Спавн частиц вокруг невыкопанных
+                for (Location loc : crystals) {
+                    if (!myMined.contains(loc)) {
+                        player.spawnParticle(Particle.WITCH_MAGIC, loc.clone().add(0.5, 0.5, 0.5), 1, 0.4, 0.4, 0.4, 0);
+                    }
+                }
             }
-        }.runTaskTimer(plugin, 0L, 20L);
+        }.runTaskTimer(plugin, 0L, 10L);
 
         for (Location loc : crystals) {
             if (myMined.contains(loc)) {
-                // Уже выкопан - ставим обычный камень
                 plugin.getPacketManager().setBlockLocal(player, loc, Material.STONE);
                 continue;
             }
-            
-            // Если уже есть дисплеи - пропускаем
             if (myDisplays.containsKey(loc)) continue;
             
-            // Заставляем локально быть Аметистовой друзой (кластер)
             plugin.getPacketManager().setBlockLocal(player, loc, Material.AMETHYST_CLUSTER);
 
             List<Entity> ents = new ArrayList<>();
             World w = loc.getWorld();
 
-            // Текст "выкопай меня"
-            ArmorStand text = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 1.2, 0.5), EntityType.ARMOR_STAND);
+            ArmorStand text = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 1.3, 0.5), EntityType.ARMOR_STAND);
             text.setVisible(false);
             text.setGravity(false);
             text.setMarker(true);
@@ -128,32 +150,15 @@ public class CrystalManager {
             text.setPersistent(false);
             ents.add(text);
 
-            // Кирка (Парящий предмет)
-            Item pickaxe = w.dropItem(loc.clone().add(0.5, 0.8, 0.5), new ItemStack(Material.IRON_PICKAXE));
-            pickaxe.setGravity(false);
-            pickaxe.setVelocity(new org.bukkit.util.Vector(0,0,0));
-            pickaxe.setPickupDelay(32767);
-            pickaxe.setPersistent(false);
-            pickaxe.setInvulnerable(true);
-            ents.add(pickaxe);
+            // Надежная кирка через ArmorStand на голове
+            ArmorStand pickaxeHolo = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, -0.4, 0.5), EntityType.ARMOR_STAND);
+            pickaxeHolo.setVisible(false);
+            pickaxeHolo.setGravity(false);
+            pickaxeHolo.setMarker(true);
+            pickaxeHolo.setPersistent(false);
+            pickaxeHolo.getEquipment().setHelmet(new ItemStack(Material.IRON_PICKAXE));
+            ents.add(pickaxeHolo);
 
-            // Обводка блока
-            BlockDisplay glow = (BlockDisplay) w.spawnEntity(loc.clone(), EntityType.BLOCK_DISPLAY);
-            glow.setBlock(Bukkit.createBlockData(Material.AMETHYST_CLUSTER));
-            glow.setGlowing(true);
-            glow.setPersistent(false);
-            glow.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-            try {
-                glow.setTransformation(new Transformation(
-                    new Vector3f(-0.01f, -0.01f, -0.01f),
-                    new Quaternionf(),
-                    new Vector3f(1.02f, 1.02f, 1.02f),
-                    new Quaternionf()
-                ));
-            } catch (Throwable ignored) {} 
-            ents.add(glow);
-
-            // Прячем от всех кроме владельца
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (!p.equals(player)) {
                     for (Entity e : ents) p.hideEntity(plugin, e);
@@ -167,48 +172,71 @@ public class CrystalManager {
         return crystals.contains(loc);
     }
 
-    public boolean tryMineCrystal(Player player, org.bukkit.block.Block block) {
+    public boolean tryMineCrystal(Player player, Location clickedLoc) {
         if (!plugin.getProgressManager().getPhase(player.getUniqueId()).equals("MINE_CRYSTALS")) return false;
         
-        Location bLoc = block.getLocation();
-        if (!crystals.contains(bLoc)) return false;
+        Location target = null;
+        for (Location c : crystals) {
+            if (c.getWorld().equals(clickedLoc.getWorld()) && c.distance(clickedLoc) <= 1.5) {
+                target = c;
+                break;
+            }
+        }
+        if (target == null) return false;
         
         UUID uuid = player.getUniqueId();
+        
+        // Кулдаун ударов
+        long now = System.currentTimeMillis();
+        if (now - lastHit.getOrDefault(uuid, 0L) < 300) return true;
+        lastHit.put(uuid, now);
+
         Set<Location> myMined = minedCrystals.computeIfAbsent(uuid, k -> new HashSet<>());
+        if (myMined.contains(target)) return true; 
         
-        if (myMined.contains(bLoc)) return true; // Уже выкопал, эвент отменяем
-        
-        // Проверяем инструмент
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand == null || hand.getType() != Material.IRON_PICKAXE) {
             player.sendMessage(ChatColor.RED + "Тебе нужна кирка, чтобы выкопать это!");
-            return true; // Отменяем ломание рукой
+            return true;
         }
         
-        // Добываем
-        myMined.add(bLoc);
-        plugin.getPacketManager().setBlockLocal(player, bLoc, Material.STONE);
+        Map<Location, Integer> prog = miningProgress.computeIfAbsent(uuid, k -> new HashMap<>());
+        int hits = prog.getOrDefault(target, 0) + 1;
         
-        // Звуки и частицы
-        player.playSound(bLoc, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.0f, 1.0f);
-        player.spawnParticle(Particle.BLOCK_CRACK, bLoc.clone().add(0.5, 0.5, 0.5), 30, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_CLUSTER));
+        if (hits < 4) {
+            prog.put(target, hits);
+            player.playSound(target, Sound.BLOCK_AMETHYST_CLUSTER_HIT, 1.0f, 1.0f + (hits * 0.1f));
+            player.spawnParticle(Particle.BLOCK_CRACK, target.clone().add(0.5, 0.5, 0.5), 15, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_CLUSTER));
+            return true;
+        }
         
-        // Выдаем руду
-        player.getInventory().addItem(getElectroOre(bLoc));
+        // Добыли!
+        prog.remove(target);
+        myMined.add(target);
+        plugin.getPacketManager().setBlockLocal(player, target, Material.STONE);
         
-        // Убираем голограммы
+        player.playSound(target, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.0f, 1.0f);
+        player.spawnParticle(Particle.BLOCK_CRACK, target.clone().add(0.5, 0.5, 0.5), 40, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_CLUSTER));
+        
+        player.getInventory().addItem(getElectroOre(target));
+        
         Map<Location, List<Entity>> myDisplays = activeDisplays.get(uuid);
-        if (myDisplays != null && myDisplays.containsKey(bLoc)) {
-            for (Entity e : myDisplays.remove(bLoc)) {
-                e.remove();
-            }
+        if (myDisplays != null && myDisplays.containsKey(target)) {
+            for (Entity e : myDisplays.remove(target)) e.remove();
         }
         
-        // Проверяем победу
-        if (myMined.size() == 5) {
-            player.sendMessage(ChatColor.GREEN + "Отлично! Ты собрал 5 кристаллов.");
-            plugin.getProgressManager().setPhase(uuid, "EXPLORE"); // Или другая фаза
+        if (myMined.size() >= 5) {
+            player.sendMessage(ChatColor.GREEN + "Отлично! Ты собрал 5 электро руд.");
+            plugin.getProgressManager().setPhase(uuid, "CRYSTALS_COLLECTED");
             player.sendMessage(ChatColor.GOLD + "✦ Вернись к Старейшине.");
+            player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.2f);
+            
+            if (myDisplays != null) {
+                for (List<Entity> list : myDisplays.values()) {
+                    for (Entity e : list) e.remove();
+                }
+                myDisplays.clear();
+            }
         }
         
         return true;

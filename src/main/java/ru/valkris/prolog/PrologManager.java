@@ -1032,6 +1032,40 @@ public class PrologManager {
         }
     }
 
+    public void startVictoryElderDialog(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (inDialog.contains(uuid)) return;
+        inDialog.add(uuid);
+        player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOW, 999999, 255, false, false));
+        
+        int elderId = plugin.getConfig().getInt("npc.elder_id", 2);
+        net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(elderId);
+        if (npc != null && npc.isSpawned()) {
+            npc.faceLocation(player.getLocation());
+        }
+        
+        new BukkitRunnable() {
+            int step = 0;
+            @Override public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+                switch (step) {
+                    case 0:
+                        sendNpc(player, "Старейшина", "Отлично! Ты принес все 5 кристаллов.");
+                        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.8f);
+                        break;
+                    case 1:
+                        sendNpc(player, "Старейшина", "Теперь мы сможем разрушить барьер. Свобода...");
+                        break;
+                    case 2:
+                        completeProlog(player);
+                        cancel();
+                        break;
+                }
+                step++;
+            }
+        }.runTaskTimer(plugin, 20L, 60L);
+    }
+
     // ==============================
     //   ВСПОМОГАТЕЛЬНЫЕ
     // ==============================
