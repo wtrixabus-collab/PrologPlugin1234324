@@ -158,6 +158,17 @@ public class PrologListener implements Listener {
         UUID uuid = player.getUniqueId();
         ExploreManager em = plugin.getExploreManager();
 
+        // Клик ЛКМ по дерну (раскопка), особенно важно для режима Приключений
+        if (em.isInDigQuest(uuid) && event.getAction() == Action.LEFT_CLICK_BLOCK) {
+            org.bukkit.block.Block clicked = event.getClickedBlock();
+            if (clicked != null) {
+                if (em.onDirtDamage(player, clicked)) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
+
         // Обработка клика по сундуку под дерном
         if (em.isDigComplete(uuid) && !em.hasPickaxe(uuid) && event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             org.bukkit.block.Block clicked = event.getClickedBlock();
