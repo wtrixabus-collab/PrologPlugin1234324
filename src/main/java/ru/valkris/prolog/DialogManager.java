@@ -206,6 +206,36 @@ public class DialogManager implements Listener {
                 }
             }
         } else if (title.equals("Отдать кристаллы?")) {
+            event.setCancelled(true);
+            if (event.getCurrentItem() != null) {
+                if (event.getCurrentItem().getType() == Material.EMERALD) {
+                    plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
+                    player.closeInventory();
+                    plugin.getPrologManager().giveCrystalsHonestly(player);
+                } else if (event.getCurrentItem().getType() == Material.REDSTONE) {
+                    plugin.getProgressManager().setPhase(player.getUniqueId(), "ROULETTE");
+                    startRoulette(player);
+                }
+            }
+        } else if (title.equals("Рулетка...")) {
+            event.setCancelled(true);
+        }
+    }
+    
+    @EventHandler
+    public void onClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player)) return;
+        Player player = (Player) event.getPlayer();
+        String title = ChatColor.stripColor(event.getView().getTitle());
+
+        // Запрещаем закрывать меню диалога кнопкой ESC (откроется заново через тик)
+        if (title.equals("Выбери ответ:") && waitingForChoice.containsKey(player.getUniqueId())) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline() && waitingForChoice.containsKey(player.getUniqueId())) {
+                    openStrangerChoice(player);
+                }
+            }, 1L);
+        } else if (title.equals("Отдать кристаллы?")) {
             if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     if (player.isOnline() && plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
