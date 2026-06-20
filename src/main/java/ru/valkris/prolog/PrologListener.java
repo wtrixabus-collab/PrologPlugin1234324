@@ -319,7 +319,7 @@ public void onBlockBreak(BlockBreakEvent event) {
 }
 
 // ==============================
-//   КОПАНИЕ ДЁРНА — МГНОВЕННО РУКОЙ
+//   КОПАНИЕ ДЁРНА И КРИСТАЛЛОВ
 // ==============================
 @EventHandler(priority = EventPriority.HIGHEST)
 public void onBlockDamage(BlockDamageEvent event) {
@@ -337,6 +337,11 @@ public void onBlockDamage(BlockDamageEvent event) {
     
     // В прологе — блокируем все анимации копания
     if (pm.isInProlog(uuid)) {
+        // Если это кристалл и игрок на фазе кристаллов — разрешаем копать (не отменяем ивент)
+        if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS") && plugin.getCrystalManager().isCrystal(event.getBlock().getLocation())) {
+            return;
+        }
+        
         event.setCancelled(true);
     }
 }
