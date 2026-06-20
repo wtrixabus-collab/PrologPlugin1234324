@@ -125,11 +125,17 @@ public class SecretManager {
                             display.setPersistent(false);
                             display.setCustomName("PrologSecretGlow");
                             
+                            // ФИКС ЧЕРНОГО БЛОКА:
+                            // Целые блоки внутри имеют уровень освещения 0. 
+                            // Переопределяем яркость нашей голограммы на максимум, чтобы она светилась!
+                            display.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+                            
+                            // Делаем обводку чуть-чуть больше блока, чтобы не было мерцания текстур (Z-fighting)
                             try {
                                 display.setTransformation(new Transformation(
-                                    new Vector3f(-0.01f, -0.01f, -0.01f),
+                                    new Vector3f(-0.005f, -0.005f, -0.005f),
                                     new Quaternionf(),
-                                    new Vector3f(1.02f, 1.02f, 1.02f),
+                                    new Vector3f(1.01f, 1.01f, 1.01f),
                                     new Quaternionf()
                                 ));
                             } catch (Throwable ignored) {} 
