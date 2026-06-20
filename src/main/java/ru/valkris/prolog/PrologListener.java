@@ -206,6 +206,8 @@ public class PrologListener implements Listener {
     // ==============================
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
+        if (event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) return;
+
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         ExploreManager em = plugin.getExploreManager();

@@ -129,13 +129,22 @@ public class SecretManager {
             if (!plugin.getProgressManager().hasFoundSecret(uuid, secretName)) {
                 plugin.getProgressManager().addFoundSecret(uuid, secretName);
                 
-                // Выдаем награду
-                player.sendMessage(ChatColor.GOLD + "✦ Вы нашли секретку: " + ChatColor.WHITE + secretName + ChatColor.GOLD + "!");
-                player.sendMessage(ChatColor.GREEN + "[Система] " + ChatColor.WHITE + "Получено: 2000 денег (будет выдаваться в будущем).");
-                player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.2f);
+                // Выдаем награду - Красивая анимация
+                player.sendTitle(ChatColor.GOLD + "✦ СЕКРЕТ НАЙДЕН ✦", ChatColor.GREEN + "+2000 Денег", 10, 60, 20);
                 
-                // Частицы
-                player.spawnParticle(org.bukkit.Particle.TOTEM, block.getLocation().add(0.5, 0.5, 0.5), 50, 0.5, 0.5, 0.5, 0.1);
+                player.sendMessage("");
+                player.sendMessage(ChatColor.GOLD + " ✦ " + ChatColor.WHITE + "Вы открыли секрет: " + ChatColor.YELLOW + secretName);
+                player.sendMessage(ChatColor.GREEN + " ✦ " + ChatColor.WHITE + "Награда: " + ChatColor.GREEN + "2000 Денег " + ChatColor.GRAY + "(будет выдаваться в будущем)");
+                player.sendMessage("");
+                
+                player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
+                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.5f);
+                
+                // Эффектные частицы
+                Location loc = block.getLocation().add(0.5, 0.5, 0.5);
+                player.spawnParticle(org.bukkit.Particle.TOTEM, loc, 50, 0.5, 0.5, 0.5, 0.15);
+                player.spawnParticle(org.bukkit.Particle.END_ROD, loc, 30, 0.2, 0.5, 0.2, 0.05);
+                player.spawnParticle(org.bukkit.Particle.VILLAGER_HAPPY, loc, 20, 0.5, 0.5, 0.5, 0);
                 
                 // Убираем подсветку
                 BlockDisplay current = activeGlows.remove(uuid);
