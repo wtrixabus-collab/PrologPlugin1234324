@@ -513,7 +513,7 @@ public class PrologManager {
                         player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 1.1f);
                         break;
                     case 1:
-                        plugin.getDialogManager().openStrangerChoice(player);
+                        plugin.getDialogManager().sendChoices(player, "stranger_intro", "1", "Кто ты? Что это за место?", "2", "Как долго ты здесь?");
                         cancel();
                         break;
                 }
@@ -1157,7 +1157,7 @@ public class PrologManager {
         
         // --- ЛОГИКА СКИПА ДИАЛОГОВ ---
         if (plugin.getMenuManager().isSkipDialogs(uuid)) {
-            plugin.getDialogManager().openGiveCrystalsMenu(player);
+            plugin.getDialogManager().sendChoices(player, "give_crystals", "honest", "Отдать честно (5 электро руд)", "lie", "Обмануть (Спрятать 1 руду, шанс: 50%)");
             return;
         }
         // -----------------------------
@@ -1178,7 +1178,7 @@ public class PrologManager {
                         sendNpc(player, "Старейшина", "Передай мне, пожалуйста, кристаллы.");
                         break;
                     case 3:
-                        plugin.getDialogManager().openGiveCrystalsMenu(player);
+                        plugin.getDialogManager().sendChoices(player, "give_crystals", "honest", "Отдать честно (5 электро руд)", "lie", "Обмануть (Спрятать 1 руду, шанс: 50%)");
                         cancel();
                         break;
                 }
@@ -1196,10 +1196,12 @@ public class PrologManager {
     private void sendSelf(Player p, String text) {
         p.sendMessage(ChatColor.WHITE.toString() + ChatColor.BOLD + "Ты: "
                 + ChatColor.RESET + ChatColor.WHITE + text);
+        plugin.getDialogManager().playTypewriter(p, "Ты", text);
     }
     private void sendNpc(Player p, String name, String text) {
         p.sendMessage(ChatColor.AQUA.toString() + ChatColor.BOLD + name + ": "
                 + ChatColor.RESET + ChatColor.WHITE + text);
+        plugin.getDialogManager().playTypewriter(p, name, text);
     }
     private void sendBar(Player p, String text) {
         p.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(text));

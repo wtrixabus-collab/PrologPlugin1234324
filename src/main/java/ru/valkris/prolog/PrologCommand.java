@@ -89,6 +89,12 @@ public class PrologCommand implements CommandExecutor {
         String sub = args[0].toLowerCase();
 
         switch (sub) {
+            case "choice": {
+                if (!(sender instanceof Player)) return true;
+                if (args.length < 3) return true;
+                plugin.getDialogManager().handleChoice((Player) sender, args[1], args[2]);
+                return true;
+            }
             case "setjail": {
                 if (!(sender instanceof Player)) return true;
                 Player p = (Player) sender;

@@ -1,8 +1,13 @@
 package ru.valkris.prolog;
 
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.ComponentBuilder;
+import net.md_5.bungee.api.chat.HoverEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -11,14 +16,13 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitRunnable;
 
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 public class DialogManager implements Listener {
-
 
     private final PrologPlugin plugin;
     private final Map<UUID, String> waitingForChoice = new HashMap<>();
@@ -27,32 +31,67 @@ public class DialogManager implements Listener {
         this.plugin = plugin;
     }
 
-    public void openGiveCrystalsMenu(Player player) {
-        Inventory inv = Bukkit.createInventory(null, 27, ChatColor.DARK_GRAY + "Отдать кристаллы?");
+    public void playTypewriter(Player player, String npcName, String text) {
+        new BukkitRunnable() {
+            int i = 0;
+            StringBuilder current = new StringBuilder();
+            @Override
+            public void run() {
+                if (!player.isOnline() || !plugin.getPrologManager().isInDialog(player.getUniqueId())) {
+                    cancel(); return;
+                }
+                if (i < text.length()) {
+                    current.append(text.charAt(i));
+                    // Печатаем текст на экране
+                    player.sendTitle(ChatColor.GOLD + npcName, ChatColor.WHITE + current.toString(), 0, 20, 0);
+                    // Звук печатания
+                    if (i % 2 == 0) player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.4f, 1.8f);
+                    i++;
+                } else {
+                    player.sendTitle(ChatColor.GOLD + npcName, ChatColor.WHITE + text, 0, 40, 10);
+                    cancel();
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    public void sendChoices(Player player, String stage, String... idAndText) {
+        player.sendTitle(" ", " ", 0, 1, 0); // Очищаем субтитры-тайптер
+        player.sendMessage("");
+        player.sendMessage(ChatColor.YELLOW + "▼ Выберите ответ (нажмите в чате) ▼");
+        for (int i = 0; i < idAndText.length; i += 2) {
+            String id = idAndText[i];
+            String text = idAndText[i+1];
+            
+            TextComponent comp = new TextComponent("▶ [" + text + "]");
+            comp.setColor(net.md_5.bungee.api.ChatColor.GREEN);
+            comp.setBold(true);
+            comp.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/prolog choice " + stage + " " + id));
+            comp.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder("Нажмите, чтобы выбрать").color(net.md_5.bungee.api.ChatColor.GRAY).create()));
+            
+            player.spigot().sendMessage(comp);
+        }
+        player.sendMessage("");
+        waitingForChoice.put(player.getUniqueId(), stage);
+    }
+
+    public void handleChoice(Player player, String stage, String choiceId) {
+        if (!stage.equals(waitingForChoice.get(player.getUniqueId()))) return;
+        waitingForChoice.remove(player.getUniqueId());
         
-        ItemStack glass = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-        ItemMeta gMeta = glass.getItemMeta();
-        gMeta.setDisplayName(" ");
-        glass.setItemMeta(gMeta);
-        for (int i = 0; i < 27; i++) inv.setItem(i, glass);
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1f);
         
-        ItemStack give = new ItemStack(Material.PAPER);
-        ItemMeta gM = give.getItemMeta();
-        gM.setDisplayName(ChatColor.GREEN + " ");
-        gM.setCustomModelData(1003);
-        give.setItemMeta(gM);
-        
-        ItemStack lie = new ItemStack(Material.PAPER);
-        ItemMeta lM = lie.getItemMeta();
-        lM.setDisplayName(ChatColor.RED + " ");
-        lM.setCustomModelData(1004);
-        lie.setItemMeta(lM);
-        
-        inv.setItem(20, give);
-        inv.setItem(24, lie);
-        
-        player.openInventory(inv);
-        player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
+        if (stage.equals("stranger_intro")) {
+            plugin.getPrologManager().continueStrangerDialog(player, choiceId);
+        } else if (stage.equals("give_crystals")) {
+            if (choiceId.equals("honest")) {
+                plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
+                plugin.getPrologManager().giveCrystalsHonestly(player);
+            } else if (choiceId.equals("lie")) {
+                plugin.getProgressManager().setPhase(player.getUniqueId(), "ROULETTE");
+                startRoulette(player);
+            }
+        }
     }
 
     public void startRoulette(Player player) {
@@ -78,13 +117,12 @@ public class DialogManager implements Listener {
             track.add(r.nextBoolean() ? winItem : loseItem);
         }
         
-        // Открытие инвентаря с задержкой в 1 тик решает рассинхрон клиента и сервера
         player.closeInventory();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) return;
             player.openInventory(inv);
             
-            new org.bukkit.scheduler.BukkitRunnable() {
+            new BukkitRunnable() {
                 int ticks = 0;
                 int offset = 0;
                 int delay = 1;
@@ -100,7 +138,7 @@ public class DialogManager implements Listener {
                     for (int i = 0; i < 9; i++) {
                         inv.setItem(9 + i, track.get((offset + i) % track.size()));
                     }
-                    player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                     
                     offset++;
                     ticks++;
@@ -128,95 +166,13 @@ public class DialogManager implements Listener {
                     }
                 }
             }.runTaskTimer(plugin, 1L, 1L);
-            
         }, 2L);
-    }
-
-    public void waitForChoice(Player player, String stage) {
-        waitingForChoice.put(player.getUniqueId(), stage);
-    }
-
-    public boolean isWaitingForChoice(UUID uuid) {
-        return waitingForChoice.containsKey(uuid);
-    }
-
-    public void openStrangerChoice(Player player) {
-        waitingForChoice.put(player.getUniqueId(), "stranger_intro");
-        
-        Inventory inv = Bukkit.createInventory(null, 54, ChatColor.WHITE + " ");
-
-        // Прозрачный фон
-        ItemStack invisibleGlass = new ItemStack(Material.LIGHT_GRAY_STAINED_GLASS_PANE);
-        ItemMeta gMeta = invisibleGlass.getItemMeta();
-        if (gMeta != null) {
-            gMeta.setDisplayName(" ");
-            gMeta.setCustomModelData(9999); // Используем специальную пустую текстуру
-            invisibleGlass.setItemMeta(gMeta);
-        }
-        for (int i = 0; i < 54; i++) inv.setItem(i, invisibleGlass);
-
-        // Кнопка 1 (Слева)
-        ItemStack choice1 = new ItemStack(Material.PAPER);
-        ItemMeta meta1 = choice1.getItemMeta();
-        if (meta1 != null) {
-            meta1.setDisplayName(ChatColor.GREEN + " ");
-            meta1.setCustomModelData(1001);
-            choice1.setItemMeta(meta1);
-        }
-        
-        // Кнопка 2 (Справа)
-        ItemStack choice2 = new ItemStack(Material.PAPER);
-        ItemMeta meta2 = choice2.getItemMeta();
-        if (meta2 != null) {
-            meta2.setDisplayName(ChatColor.AQUA + " ");
-            meta2.setCustomModelData(1002);
-            choice2.setItemMeta(meta2);
-        }
-        
-        // Расставляем кнопки друг под другом, как в новеллах
-        inv.setItem(22, choice1);
-        inv.setItem(31, choice2);
-        
-        player.openInventory(inv);
-        player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player)) return;
-        Player player = (Player) event.getWhoClicked();
         String title = ChatColor.stripColor(event.getView().getTitle());
-
-        if (title.equals("Выбери ответ:")) {
-            event.setCancelled(true);
-            if (!waitingForChoice.containsKey(player.getUniqueId())) return;
-            
-            ItemStack item = event.getCurrentItem();
-            if (item != null && item.getType() == Material.PAPER && item.hasItemMeta() && item.getItemMeta().hasCustomModelData()) {
-                if (item.getItemMeta() != null) {
-                    String name = item.getItemMeta().getDisplayName();
-                    String choice = name.contains("1.") ? "1" : "2";
-                    
-                    player.closeInventory();
-                    waitingForChoice.remove(player.getUniqueId());
-                    player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
-                    plugin.getPrologManager().continueStrangerDialog(player, choice);
-                }
-            }
-        } else if (title.equals("Отдать кристаллы?")) {
-            event.setCancelled(true);
-            if (event.getCurrentItem() != null && event.getCurrentItem().getType() == Material.PAPER && event.getCurrentItem().hasItemMeta()) {
-                int cmd = event.getCurrentItem().getItemMeta().getCustomModelData();
-                if (cmd == 1003) {
-                    plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
-                    player.closeInventory();
-                    plugin.getPrologManager().giveCrystalsHonestly(player);
-                } else if (cmd == 1004) {
-                    plugin.getProgressManager().setPhase(player.getUniqueId(), "ROULETTE");
-                    startRoulette(player);
-                }
-            }
-        } else if (title.equals("Рулетка...")) {
+        if (title.equals("Рулетка...")) {
             event.setCancelled(true);
         }
     }
@@ -227,30 +183,14 @@ public class DialogManager implements Listener {
         Player player = (Player) event.getPlayer();
         String title = ChatColor.stripColor(event.getView().getTitle());
 
-        // Запрещаем закрывать меню диалога кнопкой ESC (откроется заново через тик)
-        if (title.equals("Выбери ответ:") && waitingForChoice.containsKey(player.getUniqueId())) {
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (player.isOnline() && waitingForChoice.containsKey(player.getUniqueId())) {
-                    openStrangerChoice(player);
-                }
-            }, 1L);
-        } else if (title.equals("Отдать кристаллы?")) {
-            if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (player.isOnline() && plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
-                        openGiveCrystalsMenu(player);
-                    }
-                }, 1L);
-            }
-        } else if (title.equals("Рулетка...")) {
-            // Если игрок закрывает рулетку во время анимации - он автоматически проигрывает!
+        if (title.equals("Рулетка...")) {
             if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("ROULETTE")) {
                 plugin.getProgressManager().setPhase(player.getUniqueId(), "LOSING_ROULETTE");
                 plugin.getPrologManager().loseDeception(player);
             }
         }
     }
-    
+
     public void removePlayer(UUID uuid) {
         waitingForChoice.remove(uuid);
     }
