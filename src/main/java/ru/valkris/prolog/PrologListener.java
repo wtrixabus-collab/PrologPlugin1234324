@@ -46,11 +46,6 @@ public class PrologListener implements Listener {
         plugin.getPrologManager().hideAllLocalArmorStandsFrom(player);
         
         plugin.getProgressManager().restoreProgress(player);
-    } else {
-            // Если пролог уже пройден, сразу локально ставим имя Wynas
-            plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> plugin.getPrologManager().renameNPCLocal(player, plugin.getConfig().getInt("npc.stranger_id", 1), "Wynas"), 40L);
-        }
     }
 
     // ==============================
