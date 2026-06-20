@@ -35,6 +35,9 @@ public class PrologManager {
 
     private final Map<UUID, ArmorStand>  arrowStands  = new HashMap<>();
     private final Map<UUID, BukkitTask>  potionTimers = new HashMap<>();
+    
+    private final Map<UUID, Map<Integer, org.bukkit.entity.ArmorStand>> npcNameStands = new HashMap<>();
+    private final Map<UUID, Map<Integer, org.bukkit.scheduler.BukkitTask>> npcNameTasks = new HashMap<>();
 
     public PrologManager(PrologPlugin plugin) {
         this.plugin = plugin;
@@ -265,6 +268,13 @@ public class PrologManager {
         for (java.util.Map.Entry<java.util.UUID, org.bukkit.entity.ArmorStand> entry : arrowStands.entrySet()) {
             if (!entry.getKey().equals(newPlayer.getUniqueId())) {
                 newPlayer.hideEntity(plugin, entry.getValue());
+            }
+        }
+        for (java.util.Map.Entry<UUID, java.util.Map<Integer, org.bukkit.entity.ArmorStand>> entry : npcNameStands.entrySet()) {
+            if (!entry.getKey().equals(newPlayer.getUniqueId())) {
+                for (org.bukkit.entity.ArmorStand stand : entry.getValue().values()) {
+                    newPlayer.hideEntity(plugin, stand);
+                }
             }
         }
     }
@@ -888,17 +898,65 @@ public class PrologManager {
     // ==============================
     //   ПЕРЕИМЕНОВАНИЕ NPC ЧЕРЕЗ CITIZENS
     // ==============================
+    public void cleanupPlayer(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (npcNameStands.containsKey(uuid)) {
+            for (org.bukkit.entity.ArmorStand stand : npcNameStands.get(uuid).values()) {
+                if (stand != null) stand.remove();
+            }
+            npcNameStands.remove(uuid);
+        }
+        if (npcNameTasks.containsKey(uuid)) {
+            for (org.bukkit.scheduler.BukkitTask task : npcNameTasks.get(uuid).values()) {
+                if (task != null) task.cancel();
+            }
+            npcNameTasks.remove(uuid);
+        }
+        if (arrowStands.containsKey(uuid)) {
+            org.bukkit.entity.ArmorStand stand = arrowStands.remove(uuid);
+            if (stand != null) stand.remove();
+        }
+    }
+
     public void renameNPCLocal(Player player, int npcId, String name) {
         try {
             net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(npcId);
             if (npc != null && npc.isSpawned()) {
                 org.bukkit.entity.Entity entity = npc.getEntity();
-                plugin.getPacketManager().setEntityNameLocal(player, entity, name);
+                UUID uuid = player.getUniqueId();
                 
-                // Чтобы никнейм показывался даже если у Citizens он отключен
-                if (!entity.isCustomNameVisible()) {
-                    entity.setCustomNameVisible(true);
-                }
+                java.util.Map<Integer, org.bukkit.entity.ArmorStand> stands = npcNameStands.computeIfAbsent(uuid, k -> new HashMap<>());
+                java.util.Map<Integer, org.bukkit.scheduler.BukkitTask> tasks = npcNameTasks.computeIfAbsent(uuid, k -> new HashMap<>());
+                
+                if (stands.containsKey(npcId)) stands.remove(npcId).remove();
+                if (tasks.containsKey(npcId)) tasks.remove(npcId).cancel();
+                
+                if (name == null || name.isEmpty()) return;
+
+                org.bukkit.Location loc = entity.getLocation().add(0, 2.05, 0);
+                org.bukkit.entity.ArmorStand stand = spawnLocalArmorStand(player, loc);
+                stand.setVisible(false);
+                stand.setGravity(false);
+                stand.setMarker(true);
+                stand.setCustomName(name);
+                stand.setCustomNameVisible(true);
+                
+                stands.put(npcId, stand);
+                
+                org.bukkit.scheduler.BukkitTask task = new org.bukkit.scheduler.BukkitRunnable() {
+                    @Override
+                    public void run() {
+                        if (!player.isOnline() || !stand.isValid() || npc.getEntity() == null || !npc.isSpawned()) {
+                            stand.remove();
+                            stands.remove(npcId);
+                            cancel();
+                            return;
+                        }
+                        stand.teleport(npc.getEntity().getLocation().add(0, 2.05, 0));
+                    }
+                }.runTaskTimer(plugin, 0L, 2L);
+                
+                tasks.put(npcId, task);
             }
         } catch (Exception e) {
             plugin.getLogger().warning("renameNPCLocal error: " + e.getMessage());

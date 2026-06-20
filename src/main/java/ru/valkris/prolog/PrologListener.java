@@ -296,5 +296,6 @@ public class PrologListener implements Listener {
         Player player = event.getPlayer();
         plugin.getDialogManager().removePlayer(player.getUniqueId());
         plugin.getPacketManager().cleanupPlayer(player);
+        plugin.getPrologManager().cleanupPlayer(player);
     }
 }
