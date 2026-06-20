@@ -305,9 +305,9 @@ public class CrystalManager {
                         w.spawnParticle(Particle.EXPLOSION_LARGE, loc, 2);
                         w.spawnParticle(Particle.ELECTRIC_SPARK, loc, 50, 0.5, 0.5, 0.5, 0.2);
 
-                        // Откидываем игроков глобально
+                        // Откидываем игроков глобально (игнорируя NPC)
                         for (Entity e : w.getNearbyEntities(loc, 4, 4, 4)) {
-                            if (e instanceof Player) {
+                            if (e instanceof Player && !e.hasMetadata("NPC")) {
                                 org.bukkit.util.Vector dir = e.getLocation().toVector().subtract(loc.toVector()).normalize();
                                 dir.setY(0.6); // подкидываем вверх
                                 e.setVelocity(dir.multiply(1.1));
