@@ -89,6 +89,15 @@ public class CrystalManager {
     private final Map<UUID, org.bukkit.boss.BossBar> angerBars = new HashMap<>();
     private final Map<UUID, Integer> angerLevels = new HashMap<>();
     private final Map<UUID, Long> throwCooldown = new HashMap<>();
+    
+    private final String[] elderCurses = {
+        "Ты что творишь, дурак?! Хватит бросать эти кристаллы!",
+        "Ещё один взрыв, и ты отправишься в карцер!",
+        "Ты хочешь нас всех здесь похоронить?!",
+        "Прекрати немедленно! Это тебе не игрушки!",
+        "Твои выходки сведут нас всех в могилу!",
+        "Какого чёрта ты делаешь?! Не смей подрывать лагерь!"
+    };
 
     public boolean removeNearestCrystal(Location loc) {
         Location nearest = null;
@@ -335,23 +344,7 @@ public class CrystalManager {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    private final String[] elderCurses = {
-        "Ты что творишь, дурак?! Хватит бросать эти кристаллы!",
-        "Ещё один взрыв, и ты отправишься в карцер!",
-        "Ты хочешь нас всех здесь похоронить?!",
-        "Прекрати немедленно! Это тебе не игрушки!",
-        "Твои выходки сведут нас всех в могилу!",
-        "Какого чёрта ты делаешь?! Не смей подрывать лагерь!"
-    };
 
-    private final String[] elderCurses = {
-        "Ты что творишь, дурак?! Хватит бросать эти кристаллы!",
-        "Ещё один взрыв, и ты отправишься в карцер!",
-        "Ты хочешь нас всех здесь похоронить?!",
-        "Прекрати немедленно! Это тебе не игрушки!",
-        "Твои выходки сведут нас всех в могилу!",
-        "Какого чёрта ты делаешь?! Не смей подрывать лагерь!"
-    };
 
     private void addAnger(Player player, int amount) {
         UUID uuid = player.getUniqueId();
@@ -368,7 +361,7 @@ public class CrystalManager {
         
         // Меняем цвет шкалы в зависимости от уровня гнева
         if (current < 5) bar.setColor(org.bukkit.boss.BarColor.YELLOW);
-        else if (current < 10) bar.setColor(org.bukkit.boss.BarColor.ORANGE);
+        else if (current < 10) bar.setColor(org.bukkit.boss.BarColor.PURPLE);
         else bar.setColor(org.bukkit.boss.BarColor.RED);
         
         if (current >= 15) {
