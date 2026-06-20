@@ -147,7 +147,7 @@ public class DialogManager implements Listener {
     public void openStrangerChoice(Player player) {
         waitingForChoice.put(player.getUniqueId(), "stranger_intro");
         
-        Inventory inv = Bukkit.createInventory(null, 27, ChatColor.WHITE + " ");
+        Inventory inv = Bukkit.createInventory(null, 54, ChatColor.WHITE + " ");
 
         // Прозрачный фон
         ItemStack invisibleGlass = new ItemStack(Material.LIGHT_GRAY_STAINED_GLASS_PANE);
@@ -157,7 +157,7 @@ public class DialogManager implements Listener {
             gMeta.setCustomModelData(9999); // Используем специальную пустую текстуру
             invisibleGlass.setItemMeta(gMeta);
         }
-        for (int i = 0; i < 27; i++) inv.setItem(i, invisibleGlass);
+        for (int i = 0; i < 54; i++) inv.setItem(i, invisibleGlass);
 
         // Кнопка 1 (Слева)
         ItemStack choice1 = new ItemStack(Material.PAPER);
@@ -180,8 +180,8 @@ public class DialogManager implements Listener {
         }
         
         // Расставляем кнопки по центру, без лишнего мусора вокруг
-        inv.setItem(12, choice1);
-        inv.setItem(14, choice2);
+        inv.setItem(21, choice1);
+        inv.setItem(23, choice2);
         
         player.openInventory(inv);
         player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
