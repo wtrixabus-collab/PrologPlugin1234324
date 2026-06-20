@@ -130,6 +130,7 @@ public class ProgressManager {
                 if (!hasItem(player, org.bukkit.Material.IRON_PICKAXE)) {
                     player.getInventory().addItem(em.makePickaxe());
                 }
+                player.setGameMode(org.bukkit.GameMode.SURVIVAL);
                 em.spawnElderArrowForPickaxe(player);
                 break;
         }

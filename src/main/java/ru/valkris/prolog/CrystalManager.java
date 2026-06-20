@@ -73,6 +73,7 @@ public class CrystalManager {
     }
 
     public void startCrystalQuest(Player player) {
+        player.setGameMode(org.bukkit.GameMode.SURVIVAL);
         plugin.getProgressManager().setPhase(player.getUniqueId(), "MINE_CRYSTALS");
         player.sendMessage("");
         player.sendMessage(ChatColor.GOLD + " ✦ " + ChatColor.WHITE + "Собери 5 электро кристаллов.");
@@ -90,7 +91,7 @@ public class CrystalManager {
         for (Location loc : crystals) {
             if (myMined.contains(loc)) {
                 // Уже выкопан - ставим бедрок
-                plugin.getPacketManager().setBlockLocal(player, loc, Material.BEDROCK);
+                plugin.getPacketManager().setBlockLocal(player, loc, Material.STONE);
                 continue;
             }
             
@@ -98,7 +99,7 @@ public class CrystalManager {
             if (myDisplays.containsKey(loc)) continue;
             
             // Убеждаемся, что локально это аметист
-            plugin.getPacketManager().setBlockLocal(player, loc, Material.AMETHYST_ORE);
+            plugin.getPacketManager().setBlockLocal(player, loc, Material.AMETHYST_BLOCK);
 
             List<Entity> ents = new ArrayList<>();
             World w = loc.getWorld();
@@ -127,7 +128,7 @@ public class CrystalManager {
 
             // Обводка блока
             BlockDisplay glow = (BlockDisplay) w.spawnEntity(loc.clone(), EntityType.BLOCK_DISPLAY);
-            glow.setBlock(Bukkit.createBlockData(Material.AMETHYST_ORE));
+            glow.setBlock(Bukkit.createBlockData(Material.AMETHYST_BLOCK));
             glow.setGlowing(true);
             glow.setPersistent(false);
             glow.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
@@ -151,6 +152,10 @@ public class CrystalManager {
         }
     }
 
+    public boolean isCrystal(Location loc) {
+        return crystals.contains(loc);
+    }
+
     public boolean tryMineCrystal(Player player, org.bukkit.block.Block block) {
         if (!plugin.getProgressManager().getPhase(player.getUniqueId()).equals("MINE_CRYSTALS")) return false;
         
@@ -171,11 +176,11 @@ public class CrystalManager {
         
         // Добываем
         myMined.add(bLoc);
-        plugin.getPacketManager().setBlockLocal(player, bLoc, Material.BEDROCK);
+        plugin.getPacketManager().setBlockLocal(player, bLoc, Material.STONE);
         
         // Звуки и частицы
         player.playSound(bLoc, Sound.BLOCK_AMETHYST_BLOCK_BREAK, 1.0f, 1.0f);
-        player.spawnParticle(Particle.BLOCK_CRACK, bLoc.clone().add(0.5, 0.5, 0.5), 30, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_ORE));
+        player.spawnParticle(Particle.BLOCK_CRACK, bLoc.clone().add(0.5, 0.5, 0.5), 30, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_BLOCK));
         
         // Выдаем руду
         player.getInventory().addItem(getElectroOre(bLoc));

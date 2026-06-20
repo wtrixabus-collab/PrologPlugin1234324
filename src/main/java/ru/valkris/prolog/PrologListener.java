@@ -231,10 +231,6 @@ public class PrologListener implements Listener {
                     event.setCancelled(true);
                     return;
                 }
-                if (plugin.getCrystalManager().tryMineCrystal(player, clicked)) {
-                    event.setCancelled(true);
-                    return;
-                }
             }
         }
 
@@ -291,6 +287,15 @@ public class PrologListener implements Listener {
         UUID uuid = player.getUniqueId();
         PrologManager pm = plugin.getPrologManager();
         ExploreManager em = plugin.getExploreManager();
+
+        // Квест кристаллов (добыча)
+        if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS")) {
+            if (plugin.getCrystalManager().isCrystal(event.getBlock().getLocation())) {
+                plugin.getCrystalManager().tryMineCrystal(player, event.getBlock());
+                event.setCancelled(true);
+                return;
+            }
+        }
 
         // Квест раскопки — блок уже убирается в onBlockDamage, здесь только отменяем
         if (em.isInDigQuest(uuid)) {
