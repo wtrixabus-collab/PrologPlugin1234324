@@ -10,6 +10,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.*;
+import org.bukkit.event.player.PlayerDropItemEvent;
 
 public class CrystalManager {
     private final PrologPlugin plugin;
