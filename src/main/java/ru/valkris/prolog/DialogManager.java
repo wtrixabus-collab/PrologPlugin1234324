@@ -252,36 +252,6 @@ public class DialogManager implements Listener {
         }
     }
     
-    @EventHandler
-    public void onClose(InventoryCloseEvent event) {
-        if (!(event.getPlayer() instanceof Player)) return;
-        Player player = (Player) event.getPlayer();
-        String title = ChatColor.stripColor(event.getView().getTitle());
-
-        // Запрещаем закрывать меню диалога кнопкой ESC (откроется заново через тик)
-        if (title.equals("Выбери ответ:") && waitingForChoice.containsKey(player.getUniqueId())) {
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (player.isOnline() && waitingForChoice.containsKey(player.getUniqueId())) {
-                    openStrangerChoice(player);
-                }
-            }, 1L);
-        } else if (title.equals("Отдать кристаллы?")) {
-            if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (player.isOnline() && plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
-                        openGiveCrystalsMenu(player);
-                    }
-                }, 1L);
-            }
-        } else if (title.equals("Рулетка...")) {
-            // Если игрок закрывает рулетку во время анимации - он автоматически проигрывает!
-            if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("ROULETTE")) {
-                plugin.getProgressManager().setPhase(player.getUniqueId(), "LOSING_ROULETTE");
-                plugin.getPrologManager().loseDeception(player);
-            }
-        }
-    }
-
     public void removePlayer(UUID uuid) {
         waitingForChoice.remove(uuid);
     }
