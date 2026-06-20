@@ -140,14 +140,20 @@ public class ProgressManager {
     }
 
     public void jailPlayer(Player player) {
+        jailPlayer(player, "MINE_CRYSTALS", -1);
+    }
+    
+    public void jailPlayer(Player player, String returnPhase, int customMinutes) {
         UUID uuid = player.getUniqueId();
         int jailCount = config.getInt(uuid + ".jail_count", 0);
         int[] times = {3, 5, 20, 60}; // Время в минутах
-        int minutes = jailCount < times.length ? times[jailCount] : times[times.length - 1];
+        int minutes = customMinutes > 0 ? customMinutes : (jailCount < times.length ? times[jailCount] : times[times.length - 1]);
         
-        config.set(uuid + ".jail_count", jailCount + 1);
+        if (customMinutes <= 0) config.set(uuid + ".jail_count", jailCount + 1);
+        
         long releaseTime = System.currentTimeMillis() + (minutes * 60 * 1000L);
         config.set(uuid + ".jail_release", releaseTime);
+        config.set(uuid + ".jail_return", returnPhase);
         setPhase(uuid, "JAIL");
         try { config.save(file); } catch (IOException ignored) {}
         
