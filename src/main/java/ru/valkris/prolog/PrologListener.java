@@ -306,7 +306,7 @@ public void onBlockBreak(BlockBreakEvent event) {
     // Квест кристаллов (добыча)
     if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS")) {
         if (plugin.getCrystalManager().isCrystal(event.getBlock().getLocation())) {
-            plugin.getCrystalManager().tryMineCrystal(player, event.getBlock());
+            plugin.getCrystalManager().tryMineCrystal(player, event.getBlock().getLocation());
             event.setCancelled(true);
             return;
         }

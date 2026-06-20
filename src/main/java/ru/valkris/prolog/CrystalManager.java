@@ -123,7 +123,7 @@ public class CrystalManager {
                 // Спавн частиц вокруг невыкопанных
                 for (Location loc : crystals) {
                     if (!myMined.contains(loc)) {
-                        player.spawnParticle(Particle.WITCH_MAGIC, loc.clone().add(0.5, 0.5, 0.5), 1, 0.4, 0.4, 0.4, 0);
+                        player.spawnParticle(Particle.SPELL_WITCH, loc.clone().add(0.5, 0.5, 0.5), 1, 0.4, 0.4, 0.4, 0);
                     }
                 }
             }
