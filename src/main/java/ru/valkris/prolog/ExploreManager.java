@@ -256,7 +256,11 @@ public class ExploreManager {
     // ==============================
     public void startDigQuest(Player player) {
         UUID uuid = player.getUniqueId();
+        if (inDigQuest.contains(uuid)) return; // Защита от двойного вызова (например через команду)
+        
         inDigQuest.add(uuid);
+        player.setGameMode(GameMode.SURVIVAL); // Переводим в выживание, чтобы клиент мог ломать блок (эвенты ломания других блоков уже заблокированы в PrologListener)
+        
         spawnDigEffects(player);
         sendBar(player, ChatColor.YELLOW + "[ Раскопай останки — ударь по дёрну рукой ]");
         new BukkitRunnable() {
