@@ -1190,6 +1190,83 @@ public class PrologManager {
     // ==============================
     //   ВСПОМОГАТЕЛЬНЫЕ
     // ==============================
+    private final Map<UUID, InteractiveChoice> activeChoices = new HashMap<>();
+
+    private static class InteractiveChoice {
+        String stage;
+        String[] options;
+        int selectedIndex = 0;
+        
+        InteractiveChoice(String stage, String[] options) {
+            this.stage = stage;
+            this.options = options;
+        }
+    }
+
+    public void startInteractiveChoice(Player player, String stage, String[] options) {
+        if (options.length == 0) return;
+        InteractiveChoice choice = new InteractiveChoice(stage, options);
+        activeChoices.put(player.getUniqueId(), choice);
+        renderInteractiveChoice(player);
+    }
+
+    private void renderInteractiveChoice(Player player) {
+        InteractiveChoice choice = activeChoices.get(player.getUniqueId());
+        if (choice == null) return;
+        
+        StringBuilder title = new StringBuilder();
+        // В Minecraft 1.20 Title и Subtitle нельзя двигать, но можно использовать пустые строки, чтобы текст не прыгал.
+        // Чтобы сделать "две кнопки друг под другом", мы рендерим их в Subtitle, используя переносы строки.
+        for (int i = 0; i < choice.options.length; i += 2) {
+            boolean isSelected = (i / 2) == choice.selectedIndex;
+            String text = choice.options[i + 1];
+            
+            if (isSelected) {
+                title.append(ChatColor.YELLOW).append("▶ ").append(ChatColor.WHITE).append(text).append(ChatColor.YELLOW).append(" ◀");
+            } else {
+                title.append(ChatColor.DARK_GRAY).append("  ").append(text).append("  ");
+            }
+            if (i < choice.options.length - 2) {
+                title.append("
+"); // Перенос строки (в Title/Subtitle работает на Paper)
+            }
+        }
+        
+        // Показываем заголовок (пустой Title, и многострочный Subtitle)
+        player.sendTitle(" ", title.toString(), 0, 100, 0);
+        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 2.0f);
+    }
+
+    public void handleChoiceScroll(Player player, int direction) {
+        InteractiveChoice choice = activeChoices.get(player.getUniqueId());
+        if (choice == null) return;
+        
+        int maxIndex = (choice.options.length / 2) - 1;
+        
+        if (direction > 0) {
+            choice.selectedIndex--;
+            if (choice.selectedIndex < 0) choice.selectedIndex = maxIndex;
+        } else {
+            choice.selectedIndex++;
+            if (choice.selectedIndex > maxIndex) choice.selectedIndex = 0;
+        }
+        renderInteractiveChoice(player);
+    }
+
+    public void handleChoiceSelect(Player player) {
+        InteractiveChoice choice = activeChoices.remove(player.getUniqueId());
+        if (choice == null) return;
+        
+        player.sendTitle(" ", " ", 0, 1, 0); // Очищаем экран
+        
+        String choiceId = choice.options[choice.selectedIndex * 2];
+        plugin.getDialogManager().handleChoice(player, choice.stage, choiceId);
+    }
+
+    public boolean hasActiveChoice(UUID uuid) {
+        return activeChoices.containsKey(uuid);
+    }
+
     private void sendThought(Player p, String text) {
         p.sendMessage(ChatColor.GRAY.toString() + ChatColor.ITALIC + "* " + text + " *");
     }

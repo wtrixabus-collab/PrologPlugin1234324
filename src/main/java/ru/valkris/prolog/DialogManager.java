@@ -57,22 +57,8 @@ public class DialogManager implements Listener {
 
     public void sendChoices(Player player, String stage, String... idAndText) {
         player.sendTitle(" ", " ", 0, 1, 0); // Очищаем субтитры-тайптер
-        player.sendMessage("");
-        player.sendMessage(ChatColor.YELLOW + "▼ Выберите ответ (нажмите в чате) ▼");
-        for (int i = 0; i < idAndText.length; i += 2) {
-            String id = idAndText[i];
-            String text = idAndText[i+1];
-            
-            TextComponent comp = new TextComponent("▶ [" + text + "]");
-            comp.setColor(net.md_5.bungee.api.ChatColor.GREEN);
-            comp.setBold(true);
-            comp.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/prolog choice " + stage + " " + id));
-            comp.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder("Нажмите, чтобы выбрать").color(net.md_5.bungee.api.ChatColor.GRAY).create()));
-            
-            player.spigot().sendMessage(comp);
-        }
-        player.sendMessage("");
         waitingForChoice.put(player.getUniqueId(), stage);
+        plugin.getPrologManager().startInteractiveChoice(player, stage, idAndText);
     }
 
     public void handleChoice(Player player, String stage, String choiceId) {

@@ -219,8 +219,46 @@ public class PrologListener implements Listener {
     // ==============================
     //   ОСМОТР ОБЪЕКТОВ (ПКМ рядом с фонарём/черепом)
     // ==============================
+    // ==============================
+    //   ИНТЕРАКТИВНЫЙ ВЫБОР ДИАЛОГА (КОЛЕСИКО МЫШИ)
+    // ==============================
     @EventHandler
-    public void onInteract(PlayerInteractEvent event) {
+    public void onItemChange(PlayerItemHeldEvent event) {
+        Player player = event.getPlayer();
+        if (plugin.getPrologManager().hasActiveChoice(player.getUniqueId())) {
+            event.setCancelled(true);
+            
+            int oldSlot = event.getPreviousSlot();
+            int newSlot = event.getNewSlot();
+            
+            // Вычисляем направление прокрутки колесика
+            int diff = newSlot - oldSlot;
+            if (diff == 8) diff = -1; // Перескок с 8 на 0
+            if (diff == -8) diff = 1; // Перескок с 0 на 8
+            
+            plugin.getPrologManager().handleChoiceScroll(player, diff);
+        }
+    }
+
+    // ==============================
+    //   ВЫБОР (ЛКМ ИЛИ ПКМ ПО ВОЗДУХУ)
+    // ==============================
+    @EventHandler
+    public void onChoiceClick(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        if (plugin.getPrologManager().hasActiveChoice(player.getUniqueId())) {
+            event.setCancelled(true);
+            if (event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_AIR || 
+                event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK ||
+                event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR ||
+                event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
+                
+                plugin.getPrologManager().handleChoiceSelect(player);
+            }
+            return; // Чтобы не отрабатывала логика секреток во время диалога
+        }
+        
+        // ... остальной код onInteract ...
         if (event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) return;
         
         Player player = event.getPlayer();
