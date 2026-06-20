@@ -92,6 +92,9 @@ public class DialogManager implements Listener {
             @Override
             public void run() {
                 if (!player.isOnline()) { cancel(); return; }
+                String openTitle = ChatColor.stripColor(player.getOpenInventory().getTitle());
+                if (!openTitle.equals("Рулетка...")) { cancel(); return; }
+                
                 if (wait > 0) { wait--; return; }
                 
                 for (int i = 0; i < 9; i++) {
@@ -106,18 +109,19 @@ public class DialogManager implements Listener {
                 if (ticks > 40) delay = 3;
                 if (ticks > 45) delay = 5;
                 
-                wait = delay - 1;
-                
                 if (ticks >= 50) {
                     cancel();
                     ItemStack result = inv.getItem(13);
                     boolean won = result != null && result.getType() == Material.LIME_STAINED_GLASS_PANE;
                     
                     Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        player.closeInventory();
                         if (won) {
+                            plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
+                            player.closeInventory();
                             plugin.getPrologManager().winDeception(player);
                         } else {
+                            plugin.getProgressManager().setPhase(player.getUniqueId(), "LOSING_ROULETTE");
+                            player.closeInventory();
                             plugin.getPrologManager().loseDeception(player);
                         }
                     }, 30L);
@@ -196,17 +200,19 @@ public class DialogManager implements Listener {
                 }
             }
         } else if (title.equals("Отдать кристаллы?")) {
-            event.setCancelled(true);
-            if (event.getCurrentItem() != null) {
-                if (event.getCurrentItem().getType() == Material.EMERALD) {
-                    player.closeInventory();
-                    plugin.getPrologManager().giveCrystalsHonestly(player);
-                } else if (event.getCurrentItem().getType() == Material.REDSTONE) {
-                    startRoulette(player);
-                }
+            if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (player.isOnline() && plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
+                        openGiveCrystalsMenu(player);
+                    }
+                }, 1L);
             }
         } else if (title.equals("Рулетка...")) {
-            event.setCancelled(true);
+            // Если игрок закрывает рулетку во время анимации - он автоматически проигрывает!
+            if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("ROULETTE")) {
+                plugin.getProgressManager().setPhase(player.getUniqueId(), "LOSING_ROULETTE");
+                plugin.getPrologManager().loseDeception(player);
+            }
         }
     }
     
@@ -233,7 +239,8 @@ public class DialogManager implements Listener {
             }
         } else if (title.equals("Рулетка...")) {
             // Если игрок закрывает рулетку во время анимации - он автоматически проигрывает!
-            if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("CRYSTALS_COLLECTED")) {
+            if (plugin.getProgressManager().getPhase(player.getUniqueId()).equals("ROULETTE")) {
+                plugin.getProgressManager().setPhase(player.getUniqueId(), "LOSING_ROULETTE");
                 plugin.getPrologManager().loseDeception(player);
             }
         }
