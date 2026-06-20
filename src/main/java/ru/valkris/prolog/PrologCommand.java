@@ -90,6 +90,21 @@ public class PrologCommand implements CommandExecutor {
 
         switch (sub) {
 
+            case "glava1": {
+                Player target = getTarget(sender, args);
+                if (target == null) return true;
+                
+                plugin.getPrologManager().resetPlayer(target);
+                plugin.getExploreManager().cleanupPlayer(target.getUniqueId());
+                plugin.getPacketManager().cleanupPlayer(target);
+                
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                    plugin.getPrologManager().startProlog(target);
+                }, 10L);
+                sender.sendMessage(ChatColor.GREEN + "Пролог перезапущен для " + target.getName());
+                return true;
+            }
+
             case "start": {
                 Player target = getTarget(sender, args);
                 if (target == null) return true;

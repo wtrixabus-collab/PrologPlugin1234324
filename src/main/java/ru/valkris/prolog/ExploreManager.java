@@ -71,6 +71,7 @@ public class ExploreManager {
     public void startExplore(Player player) {
         UUID uuid = player.getUniqueId();
         inExplore.add(uuid);
+        plugin.getProgressManager().setPhase(uuid, "EXPLORE");
         explored.put(uuid, new HashSet<>());
         spawnObjectEffects(player);
         startProgressBar(player);
@@ -260,6 +261,7 @@ public class ExploreManager {
         if (inDigQuest.contains(uuid)) return; // Защита от двойного вызова (например через команду)
         
         inDigQuest.add(uuid);
+        plugin.getProgressManager().setPhase(uuid, "DIG");
         player.setGameMode(GameMode.SURVIVAL); // Переводим в выживание, чтобы клиент мог ломать блок (эвенты ломания других блоков уже заблокированы в PrologListener)
         
         spawnDigEffects(player);
@@ -433,7 +435,7 @@ public class ExploreManager {
         state.update(true, false);
     }
 
-    private ItemStack makePickaxe() {
+    public ItemStack makePickaxe() {
         ItemStack pickaxe = new ItemStack(Material.IRON_PICKAXE);
         ItemMeta meta = pickaxe.getItemMeta();
         if (meta != null) {
@@ -532,6 +534,7 @@ public class ExploreManager {
                                 player.getLocation().add(0, 1, 0), 30, 0.5, 0.5, 0.5, 0.1);
 
                         hasPickaxe.add(uuid);
+                        plugin.getProgressManager().setPhase(uuid, "HAS_PICKAXE");
 
                         // Убираем стрелку сундука
                         String chestKey = uuid + "_chest";
@@ -554,7 +557,7 @@ public class ExploreManager {
         return true;
     }
 
-    private void spawnElderArrowForPickaxe(Player player) {
+    public void spawnElderArrowForPickaxe(Player player) {
         UUID uuid = player.getUniqueId();
         int elderId = plugin.getConfig().getInt("npc.elder_id", 2);
         NPC elder   = CitizensAPI.getNPCRegistry().getById(elderId);
@@ -634,6 +637,9 @@ public class ExploreManager {
         return getObjectLocation("dig");
     }
 
+        public Set<UUID> getExploreComplete() { return exploreComplete; }
+    public Set<UUID> getDigComplete() { return digComplete; }
+    public Set<UUID> getHasPickaxe() { return hasPickaxe; }
     public boolean isInExplore(UUID uuid)       { return inExplore.contains(uuid); }
     public boolean isExploreComplete(UUID uuid) { return exploreComplete.contains(uuid); }
     public boolean isThinking(UUID uuid)        { return thinkingLock.contains(uuid); }

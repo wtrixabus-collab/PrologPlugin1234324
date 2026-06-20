@@ -44,10 +44,9 @@ public class PrologListener implements Listener {
         Player player = event.getPlayer();
         plugin.getExploreManager().hideAllLocalArmorStandsFrom(player);
         plugin.getPrologManager().hideAllLocalArmorStandsFrom(player);
-        if (!plugin.getPrologManager().hasCompleted(player.getUniqueId())) {
-            plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> plugin.getPrologManager().startProlog(player), 40L);
-        } else {
+        
+        plugin.getProgressManager().restoreProgress(player);
+    } else {
             // Если пролог уже пройден, сразу локально ставим имя Wynas
             plugin.getServer().getScheduler().runTaskLater(plugin,
                     () -> plugin.getPrologManager().renameNPCLocal(player, plugin.getConfig().getInt("npc.stranger_id", 1), "Wynas"), 40L);
@@ -150,7 +149,7 @@ public class PrologListener implements Listener {
     }
 
     // ==============================
-    //   ВЫПИТО ЗЕЛЬЕ
+    //   ВЫХОД
     // ==============================
     @EventHandler
     public void onConsume(PlayerItemConsumeEvent event) {
@@ -302,6 +301,18 @@ public class PrologListener implements Listener {
         if (!(event.getEntity() instanceof Player)) return;
         if (plugin.getPrologManager().isInProlog(((Player) event.getEntity()).getUniqueId()))
             event.setCancelled(true);
+    }
+
+    // ==============================
+    @EventHandler
+    public void onDropQuestItem(org.bukkit.event.player.PlayerDropItemEvent event) {
+        Player player = event.getPlayer();
+        if (plugin.getPrologManager().isInProlog(player.getUniqueId())) {
+            org.bukkit.Material type = event.getItemDrop().getItemStack().getType();
+            if (type == org.bukkit.Material.POTION || type == org.bukkit.Material.GLASS_BOTTLE || type == org.bukkit.Material.IRON_PICKAXE) {
+                event.setCancelled(true);
+            }
+        }
     }
 
     // ==============================

@@ -39,6 +39,12 @@ public class PrologManager {
     private final Map<UUID, Map<Integer, org.bukkit.entity.ArmorStand>> npcNameStands = new HashMap<>();
     private final Map<UUID, Map<Integer, org.bukkit.scheduler.BukkitTask>> npcNameTasks = new HashMap<>();
 
+    public Set<UUID> getInProlog() { return inProlog; }
+    public Set<UUID> getFreeMove() { return freeMove; }
+    public Set<UUID> getMetStranger() { return metStranger; }
+    public Set<UUID> getWaitingPotion() { return waitingPotion; }
+    public Set<UUID> getCompletedProlog() { return completedProlog; }
+
     public PrologManager(PrologPlugin plugin) {
         this.plugin = plugin;
     }
@@ -49,6 +55,7 @@ public class PrologManager {
     public void startProlog(Player player) {
         UUID uuid = player.getUniqueId();
         inProlog.add(uuid);
+        plugin.getProgressManager().setPhase(uuid, "START");
         canStand.remove(uuid);
         freeMove.remove(uuid);
         
@@ -486,6 +493,7 @@ public class PrologManager {
                         break;
                     case 10:
                         metStranger.add(player.getUniqueId());
+                        plugin.getProgressManager().setPhase(player.getUniqueId(), "GO_TO_ELDER");
                         player.removePotionEffect(PotionEffectType.SLOW);
                         inDialog.remove(player.getUniqueId());
                         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.0f);
@@ -865,6 +873,7 @@ public class PrologManager {
         UUID uuid = player.getUniqueId();
         inProlog.remove(uuid);
         completedProlog.add(uuid);
+        plugin.getProgressManager().setPhase(uuid, "COMPLETED");
         inDialog.remove(uuid);
         canStand.remove(uuid);
         freeMove.remove(uuid);
@@ -977,9 +986,35 @@ public class PrologManager {
         p.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(text));
     }
 
+    public void resetPlayer(Player player) {
+        UUID uuid = player.getUniqueId();
+        inProlog.remove(uuid);
+        completedProlog.remove(uuid);
+        canStand.remove(uuid);
+        freeMove.remove(uuid);
+        cameraLock.remove(uuid);
+        inDialog.remove(uuid);
+        metStranger.remove(uuid);
+        hasNausea.remove(uuid);
+        waitingPotion.remove(uuid);
+        
+        org.bukkit.scheduler.BukkitTask timer = potionTimers.remove(uuid);
+        if (timer != null) timer.cancel();
+        
+        cleanupPlayer(player);
+        
+        java.util.List<String> done = plugin.getConfig().getStringList("completed_prolog");
+        done.remove(uuid.toString());
+        plugin.getConfig().set("completed_prolog", done);
+        plugin.saveConfig();
+        
+        plugin.getProgressManager().setPhase(uuid, "NONE");
+    }
+
     public boolean isInProlog(UUID uuid)          { return inProlog.contains(uuid); }
     public boolean hasCompleted(UUID uuid)         { return completedProlog.contains(uuid); }
-    public void    forceComplete(UUID uuid)        { completedProlog.add(uuid); inProlog.remove(uuid); }
+    public void    forceComplete(UUID uuid)        { completedProlog.add(uuid);
+        plugin.getProgressManager().setPhase(uuid, "COMPLETED"); inProlog.remove(uuid); }
     public boolean canStand(UUID uuid)           { return canStand.contains(uuid); }
     public boolean isInDialog(UUID uuid)         { return inDialog.contains(uuid); }
     public boolean hasNausea(UUID uuid)          { return hasNausea.contains(uuid); }

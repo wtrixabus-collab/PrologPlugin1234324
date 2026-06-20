@@ -11,6 +11,7 @@ public class PrologPlugin extends JavaPlugin {
     private ExploreManager exploreManager;
     private PacketManager packetManager;
     private MenuManager menuManager;
+    private ProgressManager progressManager;
 
     @Override
     public void onEnable() {
@@ -43,6 +44,7 @@ public class PrologPlugin extends JavaPlugin {
         dialogManager  = new DialogManager(this);
         getServer().getPluginManager().registerEvents(dialogManager, this);
         menuManager    = new MenuManager(this);
+        progressManager= new ProgressManager(this);
         getServer().getPluginManager().registerEvents(menuManager, this);
 
         // Регистрируем команды
@@ -70,4 +72,5 @@ public class PrologPlugin extends JavaPlugin {
     public ExploreManager getExploreManager()   { return exploreManager; }
     public PacketManager getPacketManager()     { return packetManager; }
     public MenuManager getMenuManager()         { return menuManager; }
+    public ProgressManager getProgressManager() { return progressManager; }
 }
