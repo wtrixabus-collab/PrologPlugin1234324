@@ -10,6 +10,7 @@ public class PrologPlugin extends JavaPlugin {
     private CameraUtil cameraUtil;
     private ExploreManager exploreManager;
     private PacketManager packetManager;
+    private MenuManager menuManager;
 
     @Override
     public void onEnable() {
@@ -21,6 +22,8 @@ public class PrologPlugin extends JavaPlugin {
         exploreManager = new ExploreManager(this);
         prologManager  = new PrologManager(this);
         dialogManager  = new DialogManager(this);
+        menuManager    = new MenuManager(this);
+        getServer().getPluginManager().registerEvents(menuManager, this);
 
         // Регистрируем команды
         PrologCommand cmd = new PrologCommand(this);
@@ -46,4 +49,5 @@ public class PrologPlugin extends JavaPlugin {
     public CameraUtil getCameraUtil()           { return cameraUtil; }
     public ExploreManager getExploreManager()   { return exploreManager; }
     public PacketManager getPacketManager()     { return packetManager; }
+    public MenuManager getMenuManager()         { return menuManager; }
 }

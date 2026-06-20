@@ -21,6 +21,15 @@ import java.util.UUID;
 
 public class PrologListener implements Listener {
 
+    @EventHandler
+    public void onInventoryClick(org.bukkit.event.inventory.InventoryClickEvent event) {
+        if (event.getCurrentItem() != null && event.getCurrentItem().getType() == Material.PAPER &&
+            event.getCurrentItem().hasItemMeta() && event.getCurrentItem().getItemMeta().getDisplayName().contains("Меню")) {
+            event.setCancelled(true);
+        }
+    }
+
+
     private final PrologPlugin plugin;
 
     public PrologListener(PrologPlugin plugin) {
