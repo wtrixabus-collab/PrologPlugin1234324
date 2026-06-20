@@ -223,11 +223,15 @@ public class PrologListener implements Listener {
             }
         }
 
-        // Клик ЛКМ по дерну (раскопка), особенно важно для режима Приключений
-        if (em.isInDigQuest(uuid) && event.getAction() == Action.LEFT_CLICK_BLOCK) {
+        // Клик ЛКМ по блокам
+        if (event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK) {
             org.bukkit.block.Block clicked = event.getClickedBlock();
             if (clicked != null) {
-                if (em.onDirtDamage(player, clicked)) {
+                if (em.isInDigQuest(uuid) && em.onDirtDamage(player, clicked)) {
+                    event.setCancelled(true);
+                    return;
+                }
+                if (plugin.getCrystalManager().tryMineCrystal(player, clicked)) {
                     event.setCancelled(true);
                     return;
                 }
@@ -357,11 +361,16 @@ public class PrologListener implements Listener {
     @EventHandler
     public void onDropQuestItem(org.bukkit.event.player.PlayerDropItemEvent event) {
         Player player = event.getPlayer();
-        if (plugin.getPrologManager().isInProlog(player.getUniqueId())) {
+        if (plugin.getPrologManager().isInProlog(player.getUniqueId()) || plugin.getProgressManager().getPhase(player.getUniqueId()).equals("MINE_CRYSTALS")) {
             org.bukkit.Material type = event.getItemDrop().getItemStack().getType();
             if (type == org.bukkit.Material.POTION || type == org.bukkit.Material.GLASS_BOTTLE || type == org.bukkit.Material.IRON_PICKAXE) {
                 event.setCancelled(true);
             }
+        }
+        
+        // Обработка электро руды
+        plugin.getCrystalManager().handleDrop(event);
+    }
         }
     }
 
@@ -375,5 +384,6 @@ public class PrologListener implements Listener {
         plugin.getPacketManager().cleanupPlayer(player);
         plugin.getPrologManager().cleanupPlayer(player);
         plugin.getSecretManager().cleanupPlayer(player);
+        plugin.getCrystalManager().cleanupPlayer(player);
     }
 }

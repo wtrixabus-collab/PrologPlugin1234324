@@ -918,8 +918,10 @@ public class PrologManager {
                         inDialog.remove(player.getUniqueId());
                         sendBar(player, "");
                         new BukkitRunnable() {
-                            @Override public void run() { completeProlog(player); }
-                        }.runTaskLater(plugin, 60L);
+                            @Override public void run() { 
+                                plugin.getCrystalManager().startCrystalQuest(player);
+                            }
+                        }.runTaskLater(plugin, 40L);
                         cancel();
                         break;
                 }

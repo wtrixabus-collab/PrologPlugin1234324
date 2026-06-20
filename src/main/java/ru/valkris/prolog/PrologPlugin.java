@@ -13,6 +13,7 @@ public class PrologPlugin extends JavaPlugin {
     private MenuManager menuManager;
     private ProgressManager progressManager;
     private SecretManager secretManager;
+    private CrystalManager crystalManager;
 
     @Override
     public void onEnable() {
@@ -52,6 +53,7 @@ public class PrologPlugin extends JavaPlugin {
         menuManager    = new MenuManager(this);
         progressManager= new ProgressManager(this);
         secretManager  = new SecretManager(this);
+        crystalManager = new CrystalManager(this);
         getServer().getPluginManager().registerEvents(menuManager, this);
 
         // Регистрируем команды
@@ -81,4 +83,5 @@ public class PrologPlugin extends JavaPlugin {
     public MenuManager getMenuManager()         { return menuManager; }
     public ProgressManager getProgressManager() { return progressManager; }
     public SecretManager getSecretManager()     { return secretManager; }
+    public CrystalManager getCrystalManager()   { return crystalManager; }
 }

@@ -89,6 +89,30 @@ public class PrologCommand implements CommandExecutor {
         String sub = args[0].toLowerCase();
 
         switch (sub) {
+            case "crystal_add": {
+                if (!(sender instanceof Player)) return true;
+                Player p = (Player) sender;
+                org.bukkit.block.Block target = p.getTargetBlockExact(10);
+                if (target == null) {
+                    sender.sendMessage(org.bukkit.ChatColor.RED + "Смотри на блок!");
+                    return true;
+                }
+                plugin.getCrystalManager().addCrystal(target.getLocation());
+                sender.sendMessage(org.bukkit.ChatColor.GREEN + "Кристалл добавлен!");
+                return true;
+            }
+            case "crystal_remove": {
+                if (!(sender instanceof Player)) return true;
+                Player p = (Player) sender;
+                org.bukkit.block.Block target = p.getTargetBlockExact(10);
+                if (target == null) return true;
+                if (plugin.getCrystalManager().removeCrystal(target.getLocation())) {
+                    sender.sendMessage(org.bukkit.ChatColor.GREEN + "Кристалл удален!");
+                } else {
+                    sender.sendMessage(org.bukkit.ChatColor.RED + "Это не кристалл.");
+                }
+                return true;
+            }
 
             case "secret_add": {
                 if (!(sender instanceof Player)) return true;
@@ -245,6 +269,8 @@ public class PrologCommand implements CommandExecutor {
         sender.sendMessage(ChatColor.GOLD   + "/prolog cam_clear " + ChatColor.GRAY + "— очистить точки камеры");
         sender.sendMessage(ChatColor.GOLD   + "/prolog secret_add <текст...> " + ChatColor.GRAY + "— добавить секретку");
         sender.sendMessage(ChatColor.GOLD   + "/prolog secret_remove " + ChatColor.GRAY + "— удалить секретку");
+        sender.sendMessage(ChatColor.AQUA   + "/prolog crystal_add " + ChatColor.GRAY + "— добавить кристалл");
+        sender.sendMessage(ChatColor.AQUA   + "/prolog crystal_remove " + ChatColor.GRAY + "— удалить кристалл");
     }
 
     private Player getTarget(CommandSender sender, String[] args) {
