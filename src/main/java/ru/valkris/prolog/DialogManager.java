@@ -147,16 +147,17 @@ public class DialogManager implements Listener {
     public void openStrangerChoice(Player player) {
         waitingForChoice.put(player.getUniqueId(), "stranger_intro");
         
-        Inventory inv = Bukkit.createInventory(null, 27, ChatColor.DARK_GRAY + "Выбери ответ:");
+        Inventory inv = Bukkit.createInventory(null, 27, ChatColor.WHITE + " ");
 
-        // Затемняем фон полностью черным стеклом
-        ItemStack glass = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta gMeta = glass.getItemMeta();
+        // Прозрачный фон
+        ItemStack invisibleGlass = new ItemStack(Material.LIGHT_GRAY_STAINED_GLASS_PANE);
+        ItemMeta gMeta = invisibleGlass.getItemMeta();
         if (gMeta != null) {
             gMeta.setDisplayName(" ");
-            glass.setItemMeta(gMeta);
+            gMeta.setCustomModelData(9999); // Используем специальную пустую текстуру
+            invisibleGlass.setItemMeta(gMeta);
         }
-        for (int i = 0; i < 27; i++) inv.setItem(i, glass);
+        for (int i = 0; i < 27; i++) inv.setItem(i, invisibleGlass);
 
         // Кнопка 1 (Слева)
         ItemStack choice1 = new ItemStack(Material.PAPER);
@@ -164,7 +165,6 @@ public class DialogManager implements Listener {
         if (meta1 != null) {
             meta1.setDisplayName(ChatColor.GREEN.toString() + ChatColor.BOLD + "1. Кто ты? Что это за место?");
             meta1.setLore(Arrays.asList(ChatColor.GRAY + "Нажми ЛКМ, чтобы спросить"));
-            // CustomModelData для ресурс-пака
             meta1.setCustomModelData(1001);
             choice1.setItemMeta(meta1);
         }
@@ -175,14 +175,13 @@ public class DialogManager implements Listener {
         if (meta2 != null) {
             meta2.setDisplayName(ChatColor.AQUA.toString() + ChatColor.BOLD + "2. Как долго ты здесь?");
             meta2.setLore(Arrays.asList(ChatColor.GRAY + "Нажми ЛКМ, чтобы спросить"));
-            // CustomModelData для ресурс-пака
             meta2.setCustomModelData(1002);
             choice2.setItemMeta(meta2);
         }
         
-        // Расставляем по бокам
-        inv.setItem(11, choice1);
-        inv.setItem(15, choice2);
+        // Расставляем кнопки по центру, без лишнего мусора вокруг
+        inv.setItem(12, choice1);
+        inv.setItem(14, choice2);
         
         player.openInventory(inv);
         player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
