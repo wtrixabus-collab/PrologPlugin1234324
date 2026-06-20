@@ -202,10 +202,11 @@ public class CrystalManager {
         
         // Добыли! (Один реальный слом блока = 1 руда)
         myMined.add(target);
+        final Location fTarget = target;
         new BukkitRunnable() {
             @Override
             public void run() {
-                plugin.getPacketManager().setBlockLocal(player, target, Material.AIR);
+                plugin.getPacketManager().setBlockLocal(player, fTarget, Material.AIR);
             }
         }.runTaskLater(plugin, 1L);
         
