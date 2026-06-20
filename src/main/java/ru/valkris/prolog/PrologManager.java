@@ -354,7 +354,7 @@ public class PrologManager {
     // ==============================
     //   БАР "ПОДОЙДИ К NPC"
     // ==============================
-    private void startNpcBar(Player player, String role) {
+    public void startNpcBar(Player player, String role) {
         String text = role.equals("stranger")
                 ? ChatColor.AQUA + "[ Подойди к незнакомцу и нажми ПКМ ]"
                 : ChatColor.GOLD + "[ Подойди к Старейшине и нажми ПКМ ]";
@@ -548,7 +548,7 @@ public class PrologManager {
     // ==============================
     //   ЗЕЛЬЕ + ТАЙМЕР 60 СЕКУНД
     // ==============================
-    private void giveHealingPotion(Player player) {
+    public void giveHealingPotion(Player player) {
         ItemStack potion = new ItemStack(Material.POTION);
         PotionMeta meta  = (PotionMeta) potion.getItemMeta();
         if (meta != null) {
@@ -565,7 +565,7 @@ public class PrologManager {
         waitingPotion.add(player.getUniqueId());
     }
 
-    private void startPotionTimer(Player player) {
+    public void startPotionTimer(Player player) {
         UUID uuid = player.getUniqueId();
 
         BukkitTask task = new BukkitRunnable() {
