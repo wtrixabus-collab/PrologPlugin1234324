@@ -337,6 +337,8 @@ public class CrystalManager {
     public void cleanupPlayer(Player player) {
         UUID uuid = player.getUniqueId();
         minedCrystals.remove(uuid);
+        miningProgress.remove(uuid);
+        lastHit.remove(uuid);
         Map<Location, List<Entity>> myDisplays = activeDisplays.remove(uuid);
         if (myDisplays != null) {
             for (List<Entity> list : myDisplays.values()) {

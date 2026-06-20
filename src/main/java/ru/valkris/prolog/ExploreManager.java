@@ -312,10 +312,6 @@ public class ExploreManager {
         UUID uuid = player.getUniqueId();
         if (!inDigQuest.contains(uuid) || digComplete.contains(uuid)) return false;
 
-        Material type = block.getType();
-        if (type != Material.DIRT && type != Material.GRASS_BLOCK
-                && type != Material.COARSE_DIRT && type != Material.ROOTED_DIRT) return false;
-
         Location digLoc = getObjectLocation("dig");
         if (digLoc == null) return false;
 
@@ -323,6 +319,8 @@ public class ExploreManager {
         if (block.getX() != (int) Math.floor(digLoc.getX())
                 || block.getY() != (int) Math.floor(digLoc.getY())
                 || block.getZ() != (int) Math.floor(digLoc.getZ())) return false;
+                
+        Material type = block.getType();
 
         // Сохраняем тип для восстановления
         savedDirtType = type;
@@ -653,6 +651,9 @@ public class ExploreManager {
         thinkingLock.remove(uuid);
         explored.remove(uuid);
         inDigQuest.remove(uuid);
+        digComplete.remove(uuid);
+        hasPickaxe.remove(uuid);
+        pendingChestPlayers.remove(uuid);
         List<String> toRemove = new ArrayList<>();
         for (String key : objectArrows.keySet()) if (key.startsWith(uuid.toString())) toRemove.add(key);
         for (String key : toRemove) { ArmorStand s = objectArrows.remove(key); if (s != null) s.remove(); }
