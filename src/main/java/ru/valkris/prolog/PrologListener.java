@@ -380,15 +380,24 @@ public void onHunger(FoodLevelChangeEvent event) {
 @EventHandler
 public void onDropQuestItem(org.bukkit.event.player.PlayerDropItemEvent event) {
     Player player = event.getPlayer();
-    if (plugin.getPrologManager().isInProlog(player.getUniqueId()) || plugin.getProgressManager().getPhase(player.getUniqueId()).equals("MINE_CRYSTALS")) {
+    String phase = plugin.getProgressManager().getPhase(player.getUniqueId());
+    
+    if (plugin.getPrologManager().isInProlog(player.getUniqueId()) || phase.equals("MINE_CRYSTALS") || phase.equals("CRYSTALS_COLLECTED")) {
         org.bukkit.Material type = event.getItemDrop().getItemStack().getType();
         if (type == org.bukkit.Material.POTION || type == org.bukkit.Material.GLASS_BOTTLE || type == org.bukkit.Material.IRON_PICKAXE) {
             event.setCancelled(true);
+        } else if (type == org.bukkit.Material.AMETHYST_SHARD) {
+            if (phase.equals("CRYSTALS_COLLECTED")) {
+                event.setCancelled(true);
+                player.sendMessage(org.bukkit.ChatColor.RED + "Кирка сломана! Если выбросить кристаллы, тебе нечем будет их добыть заново.");
+            }
         }
     }
     
-    // Обработка электро руды
-    plugin.getCrystalManager().handleDrop(event);
+    if (!event.isCancelled()) {
+        // Обработка электро руды
+        plugin.getCrystalManager().handleDrop(event);
+    }
 }
 
 // ==============================

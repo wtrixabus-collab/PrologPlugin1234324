@@ -131,7 +131,7 @@ public class CrystalManager {
 
         for (Location loc : crystals) {
             if (myMined.contains(loc)) {
-                plugin.getPacketManager().setBlockLocal(player, loc, Material.STONE);
+                plugin.getPacketManager().setBlockLocal(player, loc, Material.AIR);
                 continue;
             }
             
@@ -143,7 +143,7 @@ public class CrystalManager {
             List<Entity> ents = new ArrayList<>();
             World w = loc.getWorld();
 
-            ArmorStand text = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 1.0, 0.5), EntityType.ARMOR_STAND);
+            ArmorStand text = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 1.4, 0.5), EntityType.ARMOR_STAND);
             text.setVisible(false);
             text.setGravity(false);
             text.setMarker(true);
@@ -153,7 +153,7 @@ public class CrystalManager {
             ents.add(text);
 
             // Парящий предмет кирки
-            Item pickaxeHolo = w.dropItem(loc.clone().add(0.5, 1.4, 0.5), new ItemStack(Material.IRON_PICKAXE));
+            Item pickaxeHolo = w.dropItem(loc.clone().add(0.5, 2.0, 0.5), new ItemStack(Material.IRON_PICKAXE));
             pickaxeHolo.setGravity(false);
             pickaxeHolo.setVelocity(new org.bukkit.util.Vector(0,0,0));
             pickaxeHolo.setPickupDelay(32767);
@@ -199,7 +199,14 @@ public class CrystalManager {
         
         // Добыли! (Один реальный слом блока = 1 руда)
         myMined.add(target);
-        plugin.getPacketManager().setBlockLocal(player, target, Material.STONE);
+        plugin.getPacketManager().setBlockLocal(player, target, Material.AIR);
+        
+        org.bukkit.inventory.meta.ItemMeta rawMeta = hand.getItemMeta();
+        if (rawMeta instanceof org.bukkit.inventory.meta.Damageable) {
+            org.bukkit.inventory.meta.Damageable meta = (org.bukkit.inventory.meta.Damageable) rawMeta;
+            meta.setDamage(meta.getDamage() + 50);
+            hand.setItemMeta((org.bukkit.inventory.meta.ItemMeta) meta);
+        }
         
         player.playSound(target, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.0f, 1.0f);
         player.spawnParticle(Particle.BLOCK_CRACK, target.clone().add(0.5, 0.5, 0.5), 40, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_CLUSTER));
@@ -212,6 +219,11 @@ public class CrystalManager {
         }
         
         if (myMined.size() >= 5) {
+            // Кирка полностью ломается
+            player.getInventory().setItemInMainHand(null);
+            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 1.0f);
+            player.spawnParticle(Particle.ITEM_CRACK, player.getLocation().add(0, 1, 0), 20, 0.2, 0.2, 0.2, 0.05, new ItemStack(Material.IRON_PICKAXE));
+            
             player.sendMessage(ChatColor.GREEN + "Отлично! Ты собрал 5 электро руд.");
             plugin.getProgressManager().setPhase(uuid, "CRYSTALS_COLLECTED");
             player.sendMessage(ChatColor.GOLD + "✦ Вернись к Старейшине.");
