@@ -179,9 +179,9 @@ public class DialogManager implements Listener {
             choice2.setItemMeta(meta2);
         }
         
-        // Расставляем кнопки по центру, без лишнего мусора вокруг
-        inv.setItem(21, choice1);
-        inv.setItem(23, choice2);
+        // Расставляем кнопки друг под другом, как в новеллах
+        inv.setItem(22, choice1);
+        inv.setItem(31, choice2);
         
         player.openInventory(inv);
         player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
