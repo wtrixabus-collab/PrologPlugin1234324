@@ -18,7 +18,17 @@ import java.util.UUID;
 
 public class SecretManager {
     private final PrologPlugin plugin;
-    private final Map<String, Location> secrets = new HashMap<>();
+    
+    public static class SecretData {
+        public final Location loc;
+        public final String displayName;
+        public SecretData(Location loc, String displayName) {
+            this.loc = loc;
+            this.displayName = displayName;
+        }
+    }
+    
+    private final Map<String, SecretData> secrets = new HashMap<>();
     private final Map<UUID, BlockDisplay> activeGlows = new HashMap<>();
 
     public SecretManager(PrologPlugin plugin) {
@@ -37,24 +47,44 @@ public class SecretManager {
                     double x = plugin.getConfig().getDouble("secrets." + key + ".x");
                     double y = plugin.getConfig().getDouble("secrets." + key + ".y");
                     double z = plugin.getConfig().getDouble("secrets." + key + ".z");
-                    secrets.put(key, new Location(world, x, y, z));
+                    String name = plugin.getConfig().getString("secrets." + key + ".name", key);
+                    secrets.put(key, new SecretData(new Location(world, x, y, z), name));
                 }
             }
         }
     }
 
-    public void addSecret(String name, Location loc) {
-        plugin.getConfig().set("secrets." + name + ".world", loc.getWorld().getName());
-        plugin.getConfig().set("secrets." + name + ".x", loc.getBlockX());
-        plugin.getConfig().set("secrets." + name + ".y", loc.getBlockY());
-        plugin.getConfig().set("secrets." + name + ".z", loc.getBlockZ());
+    public void addSecret(String displayName, Location loc) {
+        String key = loc.getWorld().getName() + "_" + loc.getBlockX() + "_" + loc.getBlockY() + "_" + loc.getBlockZ();
+        plugin.getConfig().set("secrets." + key + ".world", loc.getWorld().getName());
+        plugin.getConfig().set("secrets." + key + ".x", loc.getBlockX());
+        plugin.getConfig().set("secrets." + key + ".y", loc.getBlockY());
+        plugin.getConfig().set("secrets." + key + ".z", loc.getBlockZ());
+        plugin.getConfig().set("secrets." + key + ".name", displayName);
         plugin.saveConfig();
-        secrets.put(name, new Location(loc.getWorld(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
+        secrets.put(key, new SecretData(new Location(loc.getWorld(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()), displayName));
+    }
+    
+    public boolean removeSecret(Location loc) {
+        String id = getSecretIdAt(loc);
+        if (id != null) {
+            plugin.getConfig().set("secrets." + id, null);
+            plugin.saveConfig();
+            secrets.remove(id);
+            
+            // Удаляем активные подсветки, чтобы они не зависли
+            for (BlockDisplay bd : activeGlows.values()) {
+                if (bd != null) bd.remove();
+            }
+            activeGlows.clear();
+            return true;
+        }
+        return false;
     }
 
-    public String getSecretAt(Location loc) {
-        for (Map.Entry<String, Location> entry : secrets.entrySet()) {
-            Location sLoc = entry.getValue();
+    public String getSecretIdAt(Location loc) {
+        for (Map.Entry<String, SecretData> entry : secrets.entrySet()) {
+            Location sLoc = entry.getValue().loc;
             if (sLoc.getWorld().equals(loc.getWorld()) &&
                 sLoc.getBlockX() == loc.getBlockX() &&
                 sLoc.getBlockY() == loc.getBlockY() &&
@@ -71,20 +101,19 @@ public class SecretManager {
             public void run() {
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     org.bukkit.block.Block target = player.getTargetBlockExact(4);
-                    String secretName = null;
+                    String secretId = null;
 
                     if (target != null) {
                         Location bLoc = target.getLocation();
-                        // Проверка радиуса: ~3 блока от глаз до центра блока (это как раз вплотную к блоку)
                         if (bLoc.clone().add(0.5, 0.5, 0.5).distance(player.getEyeLocation()) <= 3.5) {
-                            secretName = getSecretAt(bLoc);
+                            secretId = getSecretIdAt(bLoc);
                         }
                     }
 
                     UUID uuid = player.getUniqueId();
-                    boolean found = secretName != null && plugin.getProgressManager().hasFoundSecret(uuid, secretName);
+                    boolean found = secretId != null && plugin.getProgressManager().hasFoundSecret(uuid, secretId);
 
-                    if (secretName != null && !found) {
+                    if (secretId != null && !found) {
                         BlockDisplay current = activeGlows.get(uuid);
                         if (current == null || !current.getLocation().getBlock().equals(target)) {
                             if (current != null) current.remove();
@@ -96,7 +125,6 @@ public class SecretManager {
                             display.setPersistent(false);
                             display.setCustomName("PrologSecretGlow");
                             
-                            // Масштабируем чтобы не мерцало (Z-fighting)
                             try {
                                 display.setTransformation(new Transformation(
                                     new Vector3f(-0.01f, -0.01f, -0.01f),
@@ -123,36 +151,35 @@ public class SecretManager {
     }
 
     public boolean onInteract(Player player, org.bukkit.block.Block block) {
-        String secretName = getSecretAt(block.getLocation());
-        if (secretName != null) {
+        String secretId = getSecretIdAt(block.getLocation());
+        if (secretId != null) {
             UUID uuid = player.getUniqueId();
-            if (!plugin.getProgressManager().hasFoundSecret(uuid, secretName)) {
-                plugin.getProgressManager().addFoundSecret(uuid, secretName);
+            if (!plugin.getProgressManager().hasFoundSecret(uuid, secretId)) {
+                plugin.getProgressManager().addFoundSecret(uuid, secretId);
                 
-                // Выдаем награду - Красивая анимация
+                String displayName = secrets.get(secretId).displayName;
+                
                 player.sendTitle(ChatColor.GOLD + "✦ СЕКРЕТ НАЙДЕН ✦", ChatColor.GREEN + "+2000 Денег", 10, 60, 20);
                 
                 player.sendMessage("");
-                player.sendMessage(ChatColor.GOLD + " ✦ " + ChatColor.WHITE + "Вы открыли секрет: " + ChatColor.YELLOW + secretName);
+                player.sendMessage(ChatColor.GOLD + " ✦ " + ChatColor.WHITE + "Вы открыли секрет: " + ChatColor.YELLOW + displayName);
                 player.sendMessage(ChatColor.GREEN + " ✦ " + ChatColor.WHITE + "Награда: " + ChatColor.GREEN + "2000 Денег " + ChatColor.GRAY + "(будет выдаваться в будущем)");
                 player.sendMessage("");
                 
                 player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
                 player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.5f);
                 
-                // Эффектные частицы
                 Location loc = block.getLocation().add(0.5, 0.5, 0.5);
-                player.spawnParticle(org.bukkit.Particle.TOTEM, loc, 50, 0.5, 0.5, 0.5, 0.15);
+                player.spawnParticle(org.bukkit.Particle.TOTEM, loc, 50, 0.3, 0.3, 0.3, 0.1);
                 player.spawnParticle(org.bukkit.Particle.END_ROD, loc, 30, 0.2, 0.5, 0.2, 0.05);
                 player.spawnParticle(org.bukkit.Particle.VILLAGER_HAPPY, loc, 20, 0.5, 0.5, 0.5, 0);
                 
-                // Убираем подсветку
                 BlockDisplay current = activeGlows.remove(uuid);
                 if (current != null) current.remove();
             } else {
                 player.sendMessage(ChatColor.GRAY + "Вы уже находили эту секретку.");
             }
-            return true; // Секретка обработана
+            return true;
         }
         return false;
     }

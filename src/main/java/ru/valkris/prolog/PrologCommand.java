@@ -93,7 +93,7 @@ public class PrologCommand implements CommandExecutor {
             case "secret_add": {
                 if (!(sender instanceof Player)) return true;
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Использование: /prolog secret_add <имя>");
+                    sender.sendMessage(ChatColor.RED + "Использование: /prolog secret_add <имя...>");
                     return true;
                 }
                 Player p = (Player) sender;
@@ -102,8 +102,24 @@ public class PrologCommand implements CommandExecutor {
                     sender.sendMessage(ChatColor.RED + "Посмотри на блок, чтобы сделать его секреткой!");
                     return true;
                 }
-                plugin.getSecretManager().addSecret(args[1], target.getLocation());
-                sender.sendMessage(ChatColor.GREEN + "✔ Секретка '" + args[1] + "' добавлена!");
+                String name = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
+                plugin.getSecretManager().addSecret(name, target.getLocation());
+                sender.sendMessage(ChatColor.GREEN + "✔ Секретка '" + name + "' добавлена!");
+                return true;
+            }
+            case "secret_remove": {
+                if (!(sender instanceof Player)) return true;
+                Player p = (Player) sender;
+                org.bukkit.block.Block target = p.getTargetBlockExact(5);
+                if (target == null) {
+                    sender.sendMessage(ChatColor.RED + "Посмотри на блок (секретку), чтобы удалить!");
+                    return true;
+                }
+                if (plugin.getSecretManager().removeSecret(target.getLocation())) {
+                    sender.sendMessage(ChatColor.GREEN + "✔ Секретка удалена!");
+                } else {
+                    sender.sendMessage(ChatColor.RED + "Этот блок не является секреткой.");
+                }
                 return true;
             }
 
@@ -223,12 +239,12 @@ public class PrologCommand implements CommandExecutor {
     private void sendHelp(CommandSender sender) {
         sender.sendMessage(ChatColor.DARK_PURPLE + "━━━ Valkris Prolog ━━━");
         sender.sendMessage(ChatColor.AQUA   + "/prolog start "  + ChatColor.GRAY + "[игрок] — запустить пролог");
-        sender.sendMessage(ChatColor.RED    + "/prolog stop "   + ChatColor.GRAY + "[игрок] — остановить пролог");
-        sender.sendMessage(ChatColor.YELLOW + "/prolog reset "  + ChatColor.GRAY + "[игрок] — сбросить прогресс");
-        sender.sendMessage(ChatColor.GREEN  + "/setobject <lantern|skull|dig|chest> " + ChatColor.GRAY + "— установить объект");
-        sender.sendMessage(ChatColor.LIGHT_PURPLE + "/prolog raskopki " + ChatColor.GRAY + "[игрок] — скип к раскопкам");
-        sender.sendMessage(ChatColor.GOLD + "/prolog cam_add " + ChatColor.GRAY + "— добавить точку камеры");
-        sender.sendMessage(ChatColor.GOLD + "/prolog cam_clear " + ChatColor.GRAY + "— очистить точки камеры");
+        sender.sendMessage(ChatColor.AQUA   + "/prolog glava1 " + ChatColor.GRAY + "[игрок] — перезапустить пролог с нуля");
+        sender.sendMessage(ChatColor.YELLOW + "/setobject <lantern|skull|dig|chest> " + ChatColor.GRAY + "— установить объект");
+        sender.sendMessage(ChatColor.GOLD   + "/prolog cam_add " + ChatColor.GRAY + "— добавить точку камеры");
+        sender.sendMessage(ChatColor.GOLD   + "/prolog cam_clear " + ChatColor.GRAY + "— очистить точки камеры");
+        sender.sendMessage(ChatColor.GOLD   + "/prolog secret_add <текст...> " + ChatColor.GRAY + "— добавить секретку");
+        sender.sendMessage(ChatColor.GOLD   + "/prolog secret_remove " + ChatColor.GRAY + "— удалить секретку");
     }
 
     private Player getTarget(CommandSender sender, String[] args) {
