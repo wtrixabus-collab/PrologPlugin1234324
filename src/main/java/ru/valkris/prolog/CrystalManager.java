@@ -335,6 +335,15 @@ public class CrystalManager {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
+    private final String[] elderCurses = {
+        "Ты что творишь, дурак?! Хватит бросать эти кристаллы!",
+        "Ещё один взрыв, и ты отправишься в карцер!",
+        "Ты хочешь нас всех здесь похоронить?!",
+        "Прекрати немедленно! Это тебе не игрушки!",
+        "Твои выходки сведут нас всех в могилу!",
+        "Какого чёрта ты делаешь?! Не смей подрывать лагерь!"
+    };
+
     private void addAnger(Player player, int amount) {
         UUID uuid = player.getUniqueId();
         int current = angerLevels.getOrDefault(uuid, 0) + amount;
@@ -342,17 +351,27 @@ public class CrystalManager {
         angerLevels.put(uuid, current);
         
         org.bukkit.boss.BossBar bar = angerBars.computeIfAbsent(uuid, k -> {
-            org.bukkit.boss.BossBar b = Bukkit.createBossBar(ChatColor.RED + "Гнев Старейшины", org.bukkit.boss.BarColor.RED, org.bukkit.boss.BarStyle.SEGMENTED_10);
+            org.bukkit.boss.BossBar b = Bukkit.createBossBar(ChatColor.DARK_RED.toString() + ChatColor.BOLD + "☠ ГНЕВ СТАРЕЙШИНЫ ☠", org.bukkit.boss.BarColor.WHITE, org.bukkit.boss.BarStyle.SOLID);
             b.addPlayer(player);
             return b;
         });
         bar.setProgress(current / 15.0);
+        
+        // Меняем цвет шкалы в зависимости от уровня гнева
+        if (current < 5) bar.setColor(org.bukkit.boss.BarColor.YELLOW);
+        else if (current < 10) bar.setColor(org.bukkit.boss.BarColor.ORANGE);
+        else bar.setColor(org.bukkit.boss.BarColor.RED);
         
         if (current >= 15) {
             angerLevels.put(uuid, 0);
             bar.removePlayer(player);
             angerBars.remove(uuid);
             plugin.getProgressManager().jailPlayer(player);
+        } else {
+            // Пишем ругательство в чат и воспроизводим рык
+            String curse = elderCurses[new java.util.Random().nextInt(elderCurses.length)];
+            player.sendMessage(ChatColor.DARK_RED + "[Старейшина] " + ChatColor.RED + curse);
+            player.playSound(player.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.2f);
         }
     }
 

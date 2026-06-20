@@ -26,6 +26,10 @@ public class MenuManager implements Listener {
     private final Set<UUID> hiddenPlayers = new HashSet<>();
     private final Set<UUID> skipDialogs = new HashSet<>();
     
+    public boolean isHidden(UUID uuid) {
+        return hiddenPlayers.contains(uuid);
+    }
+    
     public boolean isSkipDialogs(UUID uuid) {
         return skipDialogs.contains(uuid);
     }
@@ -54,12 +58,24 @@ public class MenuManager implements Listener {
         
         // Логика скрытия игроков
         for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.equals(player)) continue;
+            
+            boolean pJail = plugin.getProgressManager().getPhase(player.getUniqueId()).equals("JAIL");
+            boolean oJail = plugin.getProgressManager().getPhase(online.getUniqueId()).equals("JAIL");
+            
+            if (pJail || oJail) {
+                // Если кто-то из них в тюрьме - они не должны видеть друг друга
+                player.hidePlayer(plugin, online);
+                online.hidePlayer(plugin, player);
+                continue;
+            }
+            
             // Если онлайн игрок скрыл всех, то прячем зашедшего от него
-            if (hiddenPlayers.contains(online.getUniqueId()) && !online.equals(player)) {
+            if (hiddenPlayers.contains(online.getUniqueId())) {
                 online.hidePlayer(plugin, player);
             }
             // Если зашедший игрок скрыл всех, прячем от него онлайн игрока
-            if (hiddenPlayers.contains(player.getUniqueId()) && !online.equals(player)) {
+            if (hiddenPlayers.contains(player.getUniqueId())) {
                 player.hidePlayer(plugin, online);
             }
         }

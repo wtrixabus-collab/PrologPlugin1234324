@@ -174,6 +174,15 @@ public class ProgressManager {
 
     public void startJailTimer(Player player) {
         UUID uuid = player.getUniqueId();
+        
+        // Скрываем игрока от всех, чтобы в тюрьме он был один (и нельзя было толкаться)
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(player)) {
+                player.hidePlayer(plugin, online);
+                online.hidePlayer(plugin, player);
+            }
+        }
+        
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -196,6 +205,20 @@ public class ProgressManager {
 
     public void releaseFromJail(Player player) {
         UUID uuid = player.getUniqueId();
+        
+        // Восстанавливаем видимость согласно настройкам
+        boolean wantsHidden = plugin.getMenuManager().isHidden(uuid);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(player)) {
+                if (!wantsHidden && !plugin.getProgressManager().getPhase(online.getUniqueId()).equals("JAIL")) {
+                    player.showPlayer(plugin, online);
+                }
+                if (!plugin.getMenuManager().isHidden(online.getUniqueId()) && !plugin.getProgressManager().getPhase(online.getUniqueId()).equals("JAIL")) {
+                    online.showPlayer(plugin, player);
+                }
+            }
+        }
+        
         setPhase(uuid, "MINE_CRYSTALS");
         player.sendMessage(org.bukkit.ChatColor.GREEN + "Старейшина сжалился над тобой. Не вздумай подрывать наш лагерь!");
         player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
