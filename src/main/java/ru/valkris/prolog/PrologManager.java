@@ -456,7 +456,7 @@ public class PrologManager {
         int npcId = role.equals("stranger")
                 ? plugin.getConfig().getInt("npc.stranger_id", 1)
                 : plugin.getConfig().getInt("npc.elder_id", 2);
-        NPC npc = CitizensAPI.getNPCRegistry().getById(npcId);
+        net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(npcId);
         if (npc != null && npc.isSpawned()) {
             npc.faceLocation(player.getLocation());
             Location npcLoc = npc.getEntity().getLocation();
@@ -467,6 +467,29 @@ public class PrologManager {
             loc.setPitch(-5f);
             player.teleport(loc);
         }
+
+        // --- ЛОГИКА СКИПА ДИАЛОГОВ ---
+        if (plugin.getMenuManager().isSkipDialogs(uuid)) {
+            if (role.equals("stranger")) {
+                metStranger.add(uuid);
+                plugin.getProgressManager().setPhase(uuid, "GO_TO_ELDER");
+                player.removePotionEffect(PotionEffectType.SLOW);
+                inDialog.remove(uuid);
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.0f);
+                freeMove.add(uuid);
+                startNpcBar(player, "elder");
+                sendBar(player, ChatColor.GOLD + "[ Подойди к Старейшине и нажми ПКМ ]");
+                renameNPCLocal(player, plugin.getConfig().getInt("npc.stranger_id", 1), "Wynas");
+            } else {
+                giveHealingPotion(player);
+                startPotionTimer(player);
+                inDialog.remove(uuid);
+                player.removePotionEffect(PotionEffectType.SLOW);
+                sendBar(player, "");
+            }
+            return;
+        }
+        // -----------------------------
 
         player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 1.1f);
 
@@ -710,16 +733,25 @@ public class PrologManager {
                 player.getLocation().add(0, 1, 0), 30, 0.3, 0.5, 0.3, 0.1);
         sendBar(player, "");
 
-        // Продолжаем диалог со старейшиной
+        // --- ЛОГИКА СКИПА ДИАЛОГОВ ---
+        if (plugin.getMenuManager().isSkipDialogs(uuid)) {
+            player.removePotionEffect(PotionEffectType.SLOW);
+            inDialog.remove(uuid);
+            sendBar(player, "");
+            plugin.getExploreManager().startExplore(player);
+            return;
+        }
+        // -----------------------------
+
         new BukkitRunnable() {
             @Override public void run() {
                 if (!player.isOnline()) return;
-                continueElderAfterPotion(player);
+                runElderExploreDialog(player);
             }
         }.runTaskLater(plugin, 40L);
     }
 
-    private void continueElderAfterPotion(Player player) {
+    private void runElderExploreDialog(Player player) {
         new BukkitRunnable() {
             int step = 0;
             @Override public void run() {
@@ -762,7 +794,7 @@ public class PrologManager {
         player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 999999, 255, false, false));
 
         int elderId = plugin.getConfig().getInt("npc.elder_id", 2);
-        NPC npc = CitizensAPI.getNPCRegistry().getById(elderId);
+        net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(elderId);
         if (npc != null && npc.isSpawned()) {
             npc.faceLocation(player.getLocation());
             Location npcLoc = npc.getEntity().getLocation();
@@ -773,6 +805,16 @@ public class PrologManager {
             loc.setPitch(-5f);
             player.teleport(loc);
         }
+
+        // --- ЛОГИКА СКИПА ДИАЛОГОВ ---
+        if (plugin.getMenuManager().isSkipDialogs(player.getUniqueId())) {
+            player.removePotionEffect(PotionEffectType.SLOW);
+            inDialog.remove(player.getUniqueId());
+            sendBar(player, "");
+            plugin.getExploreManager().startDigQuest(player);
+            return;
+        }
+        // -----------------------------
 
         player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 0.7f);
 
@@ -848,7 +890,7 @@ public class PrologManager {
         player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, 999999, 255, false, false));
 
         int elderId = plugin.getConfig().getInt("npc.elder_id", 2);
-        NPC npc = CitizensAPI.getNPCRegistry().getById(elderId);
+        net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(elderId);
         if (npc != null && npc.isSpawned()) {
             npc.faceLocation(player.getLocation());
             Location npcLoc = npc.getEntity().getLocation();
@@ -859,6 +901,16 @@ public class PrologManager {
             loc.setPitch(-5f);
             player.teleport(loc);
         }
+
+        // --- ЛОГИКА СКИПА ДИАЛОГОВ ---
+        if (plugin.getMenuManager().isSkipDialogs(player.getUniqueId())) {
+            player.removePotionEffect(PotionEffectType.SLOW);
+            inDialog.remove(player.getUniqueId());
+            sendBar(player, "");
+            plugin.getCrystalManager().startCrystalQuest(player);
+            return;
+        }
+        // -----------------------------
 
         player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 0.7f);
 
@@ -1043,6 +1095,13 @@ public class PrologManager {
         if (npc != null && npc.isSpawned()) {
             npc.faceLocation(player.getLocation());
         }
+        
+        // --- ЛОГИКА СКИПА ДИАЛОГОВ ---
+        if (plugin.getMenuManager().isSkipDialogs(uuid)) {
+            completeProlog(player);
+            return;
+        }
+        // -----------------------------
         
         new BukkitRunnable() {
             int step = 0;

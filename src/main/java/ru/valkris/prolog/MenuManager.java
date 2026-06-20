@@ -24,6 +24,11 @@ public class MenuManager implements Listener {
 
     private final PrologPlugin plugin;
     private final Set<UUID> hiddenPlayers = new HashSet<>();
+    private final Set<UUID> skipDialogs = new HashSet<>();
+    
+    public boolean isSkipDialogs(UUID uuid) {
+        return skipDialogs.contains(uuid);
+    }
 
     public MenuManager(PrologPlugin plugin) {
         this.plugin = plugin;
@@ -131,6 +136,37 @@ public class MenuManager implements Listener {
             hideItem.setItemMeta(meta);
         }
         
+        boolean skipped = skipDialogs.contains(player.getUniqueId());
+        Material skipMat = skipped ? Material.LIME_DYE : Material.WHITE_DYE;
+        String skipStr = skipped ? ChatColor.GREEN + "ВКЛ" : ChatColor.WHITE + "ВЫКЛ";
+        
+        ItemStack skipItem = new ItemStack(skipMat);
+        ItemMeta skipMeta = skipItem.getItemMeta();
+        if (skipMeta != null) {
+            skipMeta.setDisplayName(ChatColor.GOLD + "Скип диалогов: " + skipStr);
+            skipMeta.setLore(Arrays.asList(ChatColor.GRAY + "Пропускает болтовню NPC", ChatColor.GRAY + "и сразу выдает задания."));
+            skipItem.setItemMeta(skipMeta);
+        }
+        
+        inv.setItem(11, hideItem);
+        inv.setItem(15, skipItem);
+        player.openInventory(inv);
+        player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
+    }
+        for (int i = 0; i < 27; i++) inv.setItem(i, glass);
+
+        boolean hidden = hiddenPlayers.contains(player.getUniqueId());
+        Material dyeMat = hidden ? Material.LIME_DYE : Material.WHITE_DYE;
+        String stateStr = hidden ? ChatColor.GREEN + "ВКЛ" : ChatColor.WHITE + "ВЫКЛ";
+
+        ItemStack hideItem = new ItemStack(dyeMat);
+        ItemMeta meta = hideItem.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.AQUA + "Скрыть игроков: " + stateStr);
+            meta.setLore(Arrays.asList(ChatColor.GRAY + "Скрывает других игроков,", ChatColor.GRAY + "чтобы они не мешали квестам."));
+            hideItem.setItemMeta(meta);
+        }
+        
         inv.setItem(13, hideItem);
         player.openInventory(inv);
         player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
@@ -156,8 +192,8 @@ public class MenuManager implements Listener {
         } else if (title.equals("Настройки")) {
             event.setCancelled(true);
             if (event.getCurrentItem() != null) {
-                if (event.getCurrentItem().getType() == Material.WHITE_DYE || event.getCurrentItem().getType() == Material.LIME_DYE) {
-                    UUID uuid = player.getUniqueId();
+                UUID uuid = player.getUniqueId();
+                if (event.getSlot() == 11) {
                     if (hiddenPlayers.contains(uuid)) {
                         hiddenPlayers.remove(uuid);
                         for (Player online : Bukkit.getOnlinePlayers()) {
@@ -175,7 +211,18 @@ public class MenuManager implements Listener {
                         player.sendMessage(ChatColor.YELLOW + "Игроки скрыты.");
                         player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 0.8f);
                     }
-                    openSettingsMenu(player); // Обновляем инвентарь
+                    openSettingsMenu(player);
+                } else if (event.getSlot() == 15) {
+                    if (skipDialogs.contains(uuid)) {
+                        skipDialogs.remove(uuid);
+                        player.sendMessage(ChatColor.GREEN + "Скип диалогов выключен.");
+                        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.2f);
+                    } else {
+                        skipDialogs.add(uuid);
+                        player.sendMessage(ChatColor.YELLOW + "Скип диалогов включен. Болтовня NPC будет пропускаться.");
+                        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 0.8f);
+                    }
+                    openSettingsMenu(player);
                 }
             }
         }
