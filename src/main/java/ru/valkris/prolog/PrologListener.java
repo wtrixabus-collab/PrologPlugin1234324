@@ -113,17 +113,16 @@ public class PrologListener implements Listener {
         int strangerId = plugin.getConfig().getInt("npc.stranger_id", 1);
         int elderId    = plugin.getConfig().getInt("npc.elder_id", 2);
 
-        // Фаза пролога — но только если НЕ в фазе осмотра
-        if (pm.isInProlog(uuid) && !pm.isInDialog(uuid) && !em.isInExplore(uuid) && !em.isExploreComplete(uuid)) {
-            if (npc.getId() == strangerId)   pm.startNPCDialog(player, "stranger");
-            else if (npc.getId() == elderId) pm.startNPCDialog(player, "elder");
-            return;
-        }
-
         // Фаза кирки — вернулся к Старейшине с киркой
         if (em.hasPickaxe(uuid) && npc.getId() == elderId) {
             em.cleanupPlayer(uuid);
             plugin.getPrologManager().startPickaxeElderDialog(player);
+            return;
+        }
+
+        // Квест раскопки — не даём говорить, пока не принесёт кирку
+        if (em.isInDigQuest(uuid) && npc.getId() == elderId) {
+            player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Сначала принеси то, что нашёл под дёрном... *");
             return;
         }
 
@@ -139,6 +138,14 @@ public class PrologListener implements Listener {
             // Осмотр завершён — финальный диалог
             em.cleanupPlayer(uuid);
             pm.startFinalElderDialog(player);
+            return;
+        }
+
+        // Начальная фаза пролога — но только если НЕ в фазе осмотра/раскопок
+        if (pm.isInProlog(uuid) && !pm.isInDialog(uuid)) {
+            if (npc.getId() == strangerId)   pm.startNPCDialog(player, "stranger");
+            else if (npc.getId() == elderId) pm.startNPCDialog(player, "elder");
+            return;
         }
     }
 
