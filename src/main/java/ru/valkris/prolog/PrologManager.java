@@ -419,12 +419,7 @@ public class PrologManager {
                         player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 1.1f);
                         break;
                     case 1:
-                        player.sendMessage(" ");
-                        player.sendMessage(ChatColor.YELLOW + "Выбери ответ:");
-                        player.sendMessage(ChatColor.GREEN  + "[1] " + ChatColor.WHITE + "Кто ты? Что это за место?");
-                        player.sendMessage(ChatColor.GREEN  + "[2] " + ChatColor.WHITE + "Как долго ты здесь?");
-                        player.sendMessage(ChatColor.GRAY   + "Напиши 1 или 2 в чат");
-                        plugin.getDialogManager().waitForChoice(player, "stranger_intro");
+                        plugin.getDialogManager().openStrangerChoice(player);
                         cancel();
                         break;
                 }

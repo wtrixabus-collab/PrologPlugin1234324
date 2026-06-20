@@ -41,6 +41,7 @@ public class PrologPlugin extends JavaPlugin {
         exploreManager = new ExploreManager(this);
         prologManager  = new PrologManager(this);
         dialogManager  = new DialogManager(this);
+        getServer().getPluginManager().registerEvents(dialogManager, this);
         menuManager    = new MenuManager(this);
         getServer().getPluginManager().registerEvents(menuManager, this);
 

@@ -285,18 +285,7 @@ public class PrologListener implements Listener {
         plugin.getExploreManager().onChestOpen(player);
     }
 
-    // ==============================
-    //   ЧАТ — ДИАЛОГ
-    // ==============================
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onChat(AsyncPlayerChatEvent event) {
-        Player player = event.getPlayer();
-        if (!plugin.getDialogManager().isWaitingForChoice(player.getUniqueId())) return;
-        event.setCancelled(true);
-        String msg = event.getMessage().trim();
-        plugin.getServer().getScheduler().runTask(plugin,
-                () -> plugin.getDialogManager().handleChoice(player, msg));
-    }
+
 
     // ==============================
     //   БЛОКИРОВКА УРОНА И ГОЛОДА
