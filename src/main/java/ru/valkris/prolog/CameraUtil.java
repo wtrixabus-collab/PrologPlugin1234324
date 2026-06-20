@@ -113,6 +113,103 @@ public class CameraUtil {
     /**
      * Вычисляет yaw и pitch для взгляда из playerLoc на targetLoc
      */
+
+    public void playCinematic(Player player, java.util.List<Location> points, int durationTicks, Runnable onFinish) {
+        if (points.size() < 2) {
+            if (onFinish != null) onFinish.run();
+            return;
+        }
+
+        // Подготавливаем точки для Catmull-Rom (нужно добавить виртуальные точки по краям)
+        java.util.List<Location> p = new java.util.ArrayList<>();
+        p.add(points.get(0)); // P0 (виртуальная)
+        p.addAll(points);
+        p.add(points.get(points.size() - 1)); // Pn (виртуальная)
+
+        org.bukkit.GameMode oldMode = player.getGameMode();
+        player.setGameMode(org.bukkit.GameMode.SPECTATOR);
+
+        new BukkitRunnable() {
+            int step = 0;
+
+            @Override
+            public void run() {
+                if (!player.isOnline()) { cancel(); return; }
+
+                step++;
+                float t = (float) step / durationTicks;
+                if (t > 1.0f) t = 1.0f;
+
+                // easeInOutCubic для плавного старта и конца
+                float s = t < 0.5f ? 4f * t * t * t : 1f - (float) Math.pow(-2f * t + 2f, 3) / 2f;
+
+                // Находим текущий сегмент
+                float totalSegments = points.size() - 1;
+                float segmentT = s * totalSegments;
+                int index = (int) segmentT;
+                if (index >= points.size() - 1) {
+                    index = points.size() - 2;
+                    segmentT = totalSegments;
+                }
+                float localT = segmentT - index;
+
+                // Catmull-Rom индексы (со сдвигом +1 из-за виртуальной P0)
+                Location p0 = p.get(index);
+                Location p1 = p.get(index + 1);
+                Location p2 = p.get(index + 2);
+                Location p3 = p.get(index + 3);
+
+                // Вычисляем позицию
+                double x = catmullRom(localT, p0.getX(), p1.getX(), p2.getX(), p3.getX());
+                double y = catmullRom(localT, p0.getY(), p1.getY(), p2.getY(), p3.getY());
+                double z = catmullRom(localT, p0.getZ(), p1.getZ(), p2.getZ(), p3.getZ());
+
+                // Простая линейная интерполяция для Yaw и Pitch
+                float yaw1 = p1.getYaw();
+                float yaw2 = p2.getYaw();
+                float rawDiff = yaw2 - yaw1;
+                while (rawDiff > 180)  rawDiff -= 360;
+                while (rawDiff < -180) rawDiff += 360;
+                
+                float yaw = yaw1 + rawDiff * localT;
+                float pitch = p1.getPitch() + (p2.getPitch() - p1.getPitch()) * localT;
+
+                // Телепортируем игрока (в спектрах это супер-плавно)
+                Location frame = new Location(p1.getWorld(), x, y, z, yaw, pitch);
+                sendPositionPacket(player, frame);
+
+                if (step >= durationTicks) {
+                    player.setGameMode(oldMode);
+                    if (onFinish != null) onFinish.run();
+                    cancel();
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private double catmullRom(float t, double p0, double p1, double p2, double p3) {
+        return 0.5 * (
+                (2 * p1) +
+                (-p0 + p2) * t +
+                (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
+                (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t
+        );
+    }
+
+    private void sendPositionPacket(Player player, Location loc) {
+        try {
+            PacketContainer packet = ProtocolLibrary.getProtocolManager().createPacket(PacketType.Play.Server.POSITION);
+            packet.getDoubles().write(0, loc.getX()).write(1, loc.getY()).write(2, loc.getZ());
+            packet.getFloat().write(0, loc.getYaw()).write(1, loc.getPitch());
+            packet.getIntegers().write(0, 0); // Абсолютные координаты (flags = 0)
+            // Teleport ID = 0 (уже не нужен для зрителей так строго, но можно поставить 0)
+            
+            ProtocolLibrary.getProtocolManager().sendServerPacket(player, packet);
+        } catch (Exception e) {
+            player.teleport(loc);
+        }
+    }
+
     public static float[] calcAngles(Location from, Location to) {
         double dx   = to.getX() - from.getX();
         double dy   = to.getY() - from.getY();

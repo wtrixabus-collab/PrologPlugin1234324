@@ -229,9 +229,9 @@ public class PrologManager {
             return;
         }
 
-        // К незнакомцу — находим NPC
+        // К незнакомцу — делаем КИНЕМАТОГРАФИЧНЫЙ ПРОЛЁТ
         int npcId = plugin.getConfig().getInt("npc.stranger_id", 1);
-        NPC npc = CitizensAPI.getNPCRegistry().getById(npcId);
+        net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(npcId);
         if (npc == null || !npc.isSpawned()) {
             plugin.getLogger().warning("NPC stranger id=" + npcId + " не найден! Проверь config.yml");
             freeMove.add(uuid);
@@ -240,21 +240,51 @@ public class PrologManager {
             return;
         }
 
-        // Блокируем движение на время анимации
         cameraLock.add(uuid);
 
-        // Считаем целевые углы
-        Location npcLoc    = npc.getEntity().getLocation().add(0, 1.0, 0);
-        float[]  angles    = CameraUtil.calcAngles(player.getLocation(), npcLoc);
-        float    targetYaw = angles[0];
-        float    targetPitch = angles[1];
-
-        // 50 тиков = 2.5 секунды через ProtocolLib
-        plugin.getCameraUtil().smoothRotate(player, targetYaw, targetPitch, 50, () -> {
-            // Камера закончила — снимаем блокировку
+        Location start = player.getLocation().clone();
+        Location npcLoc = npc.getEntity().getLocation().clone();
+        
+        // Создаем точки для пролета камеры (блокбастер!)
+        java.util.List<Location> points = new java.util.ArrayList<>();
+        points.add(start); // Старт из глаз
+        
+        // Взлетаем вверх и немного назад
+        Location up = start.clone().add(0, 5, -3);
+        up.setPitch(20f);
+        points.add(up);
+        
+        // Пролетаем над лагерем в сторону NPC
+        Location over = npcLoc.clone().add(5, 4, 5);
+        float[] anglesOver = CameraUtil.calcAngles(over, npcLoc);
+        over.setYaw(anglesOver[0]);
+        over.setPitch(anglesOver[1]);
+        points.add(over);
+        
+        // Подлетаем к лицу NPC
+        Location face = npcLoc.clone().add(npcLoc.getDirection().multiply(2));
+        face.add(0, 1.5, 0);
+        float[] anglesFace = CameraUtil.calcAngles(face, npcLoc.clone().add(0, 1.5, 0));
+        face.setYaw(anglesFace[0]);
+        face.setPitch(anglesFace[1]);
+        points.add(face);
+        
+        // Возвращаемся обратно в игрока
+        float[] anglesEnd = CameraUtil.calcAngles(start, npcLoc);
+        Location end = start.clone();
+        end.setYaw(anglesEnd[0]);
+        end.setPitch(anglesEnd[1]);
+        points.add(end);
+        
+        // 140 тиков = 7 секунд красивого полета
+        plugin.getCameraUtil().playCinematic(player, points, 140, () -> {
             cameraLock.remove(uuid);
             spawnArrow(player, npc);
             showNpcHint(player, role);
+            
+            // Гарантируем, что игрок вернулся в приключение и на место
+            player.setGameMode(org.bukkit.GameMode.ADVENTURE);
+            player.teleport(end);
         });
     }
 
