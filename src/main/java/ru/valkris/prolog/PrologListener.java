@@ -400,10 +400,9 @@ public void onDropQuestItem(org.bukkit.event.player.PlayerDropItemEvent event) {
         }
     }
     
-    if (!event.isCancelled()) {
-        // Обработка электро руды
-        plugin.getCrystalManager().handleDrop(event);
-    }
+    // Теперь обработка электро руды идет через throwCrystal(player) в блоке выше,
+    // handleDrop больше не существует.
+
 }
 
 // ==============================
