@@ -36,7 +36,7 @@ public class PrologManager {
     private final Map<UUID, ArmorStand>  arrowStands  = new HashMap<>();
     private final Map<UUID, BukkitTask>  potionTimers = new HashMap<>();
     
-    private final Map<UUID, Map<Integer, org.bukkit.entity.ArmorStand>> npcNameStands = new HashMap<>();
+    public final Map<UUID, Map<Integer, org.bukkit.entity.ArmorStand>> npcNameStands = new HashMap<>();
     private final Map<UUID, Map<Integer, org.bukkit.scheduler.BukkitTask>> npcNameTasks = new HashMap<>();
 
     public Set<UUID> getInProlog() { return inProlog; }
@@ -240,9 +240,10 @@ public class PrologManager {
 
         cameraLock.add(uuid);
 
-        // Прячем стенды с именами, чтобы не видеть их в Spectator режиме
-        for (java.util.Map<Integer, org.bukkit.entity.ArmorStand> map : npcNameStands.values()) {
-            for (org.bukkit.entity.ArmorStand s : map.values()) {
+        // Прячем СВОИ стенды с именами, чтобы не видеть их в Spectator режиме (чужие и так спрятаны)
+        java.util.Map<Integer, org.bukkit.entity.ArmorStand> myStands = npcNameStands.get(uuid);
+        if (myStands != null) {
+            for (org.bukkit.entity.ArmorStand s : myStands.values()) {
                 if (s != null) player.hideEntity(plugin, s);
             }
         }
@@ -298,9 +299,10 @@ public class PrologManager {
         plugin.getCameraUtil().playCinematic(player, points, duration, () -> {
             cameraLock.remove(uuid);
             
-            // Возвращаем имена
-            for (java.util.Map<Integer, org.bukkit.entity.ArmorStand> map : npcNameStands.values()) {
-                for (org.bukkit.entity.ArmorStand s : map.values()) {
+            // Возвращаем СВОИ имена
+            java.util.Map<Integer, org.bukkit.entity.ArmorStand> myStandsLater = npcNameStands.get(uuid);
+            if (myStandsLater != null) {
+                for (org.bukkit.entity.ArmorStand s : myStandsLater.values()) {
                     if (s != null) player.showEntity(plugin, s);
                 }
             }

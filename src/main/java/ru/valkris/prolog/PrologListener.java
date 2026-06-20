@@ -22,6 +22,38 @@ import java.util.UUID;
 public class PrologListener implements Listener {
 
     @EventHandler
+    public void onChunkLoad(org.bukkit.event.world.ChunkLoadEvent event) {
+        // Очистка старых персистентных голограмм в чанке
+        for (org.bukkit.entity.Entity e : event.getChunk().getEntities()) {
+            if (e instanceof org.bukkit.entity.ArmorStand) {
+                org.bukkit.entity.ArmorStand stand = (org.bukkit.entity.ArmorStand) e;
+                if (stand.getCustomName() != null) {
+                    String name = org.bukkit.ChatColor.stripColor(stand.getCustomName());
+                    if (name.contains("Wynas") || name.contains("Незнакомец") || 
+                        name.contains("▼") || name.contains("Копай здесь") || name.contains("Ржавая кирка")) {
+                        // Удаляем только если это не активная локальная голограмма текущего онлайна
+                        // Но так как активные голограммы setPersistent(false), 
+                        // а багнутые старые сохранены в мире, мы можем проверить это:
+                        if (stand.isPersistent() || !stand.isVisible()) {
+                            // Чтобы случайно не удалить нужные, лучше просто удалять все невидимые квестовые
+                            // Активные стенды тоже невидимые, но они хранятся в мапах.
+                            // Проще всего: если он есть, пусть удаляется. Активные переспавнятся.
+                            boolean isActive = false;
+                            for (java.util.Map<Integer, org.bukkit.entity.ArmorStand> map : plugin.getPrologManager().npcNameStands.values()) {
+                                if (map.containsValue(stand)) isActive = true;
+                            }
+                            if (!isActive) stand.remove();
+                        }
+                    }
+                } else if (stand.isInvisible() && stand.isSmall() && stand.isMarker() && !stand.hasGravity()) {
+                    if (stand.isPersistent()) stand.remove();
+                }
+            }
+        }
+    }
+
+
+    @EventHandler
     public void onInventoryClick(org.bukkit.event.inventory.InventoryClickEvent event) {
         if (event.getCurrentItem() != null && event.getCurrentItem().getType() == Material.PAPER &&
             event.getCurrentItem().hasItemMeta() && event.getCurrentItem().getItemMeta().getDisplayName().contains("Меню")) {
@@ -42,8 +74,14 @@ public class PrologListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        plugin.getExploreManager().hideAllLocalArmorStandsFrom(player);
-        plugin.getPrologManager().hideAllLocalArmorStandsFrom(player);
+        
+        // Задержка скрытия локальных стендов, чтобы клиент успел их прогрузить
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) {
+                plugin.getExploreManager().hideAllLocalArmorStandsFrom(player);
+                plugin.getPrologManager().hideAllLocalArmorStandsFrom(player);
+            }
+        }, 15L);
         
         plugin.getProgressManager().restoreProgress(player);
     }
