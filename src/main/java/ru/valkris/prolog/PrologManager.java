@@ -1084,6 +1084,63 @@ public class PrologManager {
         }
     }
 
+    public org.bukkit.inventory.ItemStack getDynamite() {
+        org.bukkit.inventory.ItemStack tnt = new org.bukkit.inventory.ItemStack(org.bukkit.Material.TNT);
+        org.bukkit.inventory.meta.ItemMeta meta = tnt.getItemMeta();
+        meta.setDisplayName(org.bukkit.ChatColor.RED + "Заряженный динамит");
+        meta.setLore(java.util.Arrays.asList(org.bukkit.ChatColor.GRAY + "Используйте для подрыва барьера."));
+        tnt.setItemMeta(meta);
+        return tnt;
+    }
+
+    public void removeCrystals(Player player, int amount) {
+        int removed = 0;
+        for (org.bukkit.inventory.ItemStack item : player.getInventory().getContents()) {
+            if (item != null && item.getType() == org.bukkit.Material.AMETHYST_SHARD) {
+                int amt = item.getAmount();
+                if (removed + amt <= amount) {
+                    player.getInventory().remove(item);
+                    removed += amt;
+                } else {
+                    item.setAmount(amt - (amount - removed));
+                    removed = amount;
+                }
+                if (removed >= amount) break;
+            }
+        }
+    }
+
+    public void giveCrystalsHonestly(Player player) {
+        removeCrystals(player, 5);
+        player.getInventory().addItem(getDynamite());
+        plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
+        sendNpc(player, "Старейшина", "Спасибо. Теперь у нас есть шанс.");
+        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
+        sendBar(player, org.bukkit.ChatColor.GOLD + "✦ Получен динамит!");
+        inDialog.remove(player.getUniqueId());
+        player.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOW);
+    }
+
+    public void winDeception(Player player) {
+        removeCrystals(player, 4); // Оставляем 1
+        player.getInventory().addItem(getDynamite());
+        plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
+        sendNpc(player, "Старейшина", "Хм... мне казалось, их было пять. Наверное, показалось. Держи динамит.");
+        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
+        sendBar(player, org.bukkit.ChatColor.GOLD + "✦ Получен динамит! И один кристалл остался...");
+        inDialog.remove(player.getUniqueId());
+        player.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOW);
+    }
+
+    public void loseDeception(Player player) {
+        removeCrystals(player, 5); // Забираем все
+        sendNpc(player, "Старейшина", "КАК ТЫ ПОСМЕЛ МЕНЯ ОБМАНУТЬ?! В ТЮРЬМУ!");
+        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 1f);
+        inDialog.remove(player.getUniqueId());
+        player.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOW);
+        plugin.getProgressManager().jailPlayer(player, "HAS_DYNAMITE", 3);
+    }
+
     public void startVictoryElderDialog(Player player) {
         UUID uuid = player.getUniqueId();
         if (inDialog.contains(uuid)) return;
@@ -1098,7 +1155,7 @@ public class PrologManager {
         
         // --- ЛОГИКА СКИПА ДИАЛОГОВ ---
         if (plugin.getMenuManager().isSkipDialogs(uuid)) {
-            completeProlog(player);
+            plugin.getDialogManager().openGiveCrystalsMenu(player);
             return;
         }
         // -----------------------------
@@ -1113,10 +1170,13 @@ public class PrologManager {
                         player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_VILLAGER_AMBIENT, 0.4f, 0.8f);
                         break;
                     case 1:
-                        sendNpc(player, "Старейшина", "Теперь мы сможем разрушить барьер. Свобода...");
+                        sendNpc(player, "Старейшина", "Осталось запихнуть эти кристаллы в динамит и дела с концом. Мы сможем выбраться отсюда!");
                         break;
                     case 2:
-                        completeProlog(player);
+                        sendNpc(player, "Старейшина", "Передай мне, пожалуйста, кристаллы.");
+                        break;
+                    case 3:
+                        plugin.getDialogManager().openGiveCrystalsMenu(player);
                         cancel();
                         break;
                 }
