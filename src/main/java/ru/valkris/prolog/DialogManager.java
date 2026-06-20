@@ -36,24 +36,20 @@ public class DialogManager implements Listener {
         glass.setItemMeta(gMeta);
         for (int i = 0; i < 27; i++) inv.setItem(i, glass);
         
-        ItemStack give = new ItemStack(Material.EMERALD);
+        ItemStack give = new ItemStack(Material.PAPER);
         ItemMeta gM = give.getItemMeta();
-        gM.setDisplayName(ChatColor.GREEN.toString() + ChatColor.BOLD + "Отдать честно");
-        gM.setLore(Arrays.asList(ChatColor.GRAY + "Отдать все 5 кристаллов."));
+        gM.setDisplayName(ChatColor.GREEN + " ");
+        gM.setCustomModelData(1003);
         give.setItemMeta(gM);
         
-        ItemStack lie = new ItemStack(Material.REDSTONE);
+        ItemStack lie = new ItemStack(Material.PAPER);
         ItemMeta lM = lie.getItemMeta();
-        lM.setDisplayName(ChatColor.RED.toString() + ChatColor.BOLD + "Обмануть");
-        lM.setLore(Arrays.asList(
-            ChatColor.GRAY + "Спрятать 1 кристалл на продажу.",
-            ChatColor.YELLOW + "Шанс успеха: 50%",
-            ChatColor.DARK_RED + "В случае провала — ТЮРЬМА!"
-        ));
+        lM.setDisplayName(ChatColor.RED + " ");
+        lM.setCustomModelData(1004);
         lie.setItemMeta(lM);
         
-        inv.setItem(11, give);
-        inv.setItem(15, lie);
+        inv.setItem(20, give);
+        inv.setItem(24, lie);
         
         player.openInventory(inv);
         player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
@@ -163,8 +159,7 @@ public class DialogManager implements Listener {
         ItemStack choice1 = new ItemStack(Material.PAPER);
         ItemMeta meta1 = choice1.getItemMeta();
         if (meta1 != null) {
-            meta1.setDisplayName(ChatColor.GREEN.toString() + ChatColor.BOLD + "1. Кто ты? Что это за место?");
-            meta1.setLore(Arrays.asList(ChatColor.GRAY + "Нажми ЛКМ, чтобы спросить"));
+            meta1.setDisplayName(ChatColor.GREEN + " ");
             meta1.setCustomModelData(1001);
             choice1.setItemMeta(meta1);
         }
@@ -173,8 +168,7 @@ public class DialogManager implements Listener {
         ItemStack choice2 = new ItemStack(Material.PAPER);
         ItemMeta meta2 = choice2.getItemMeta();
         if (meta2 != null) {
-            meta2.setDisplayName(ChatColor.AQUA.toString() + ChatColor.BOLD + "2. Как долго ты здесь?");
-            meta2.setLore(Arrays.asList(ChatColor.GRAY + "Нажми ЛКМ, чтобы спросить"));
+            meta2.setDisplayName(ChatColor.AQUA + " ");
             meta2.setCustomModelData(1002);
             choice2.setItemMeta(meta2);
         }
@@ -211,12 +205,13 @@ public class DialogManager implements Listener {
             }
         } else if (title.equals("Отдать кристаллы?")) {
             event.setCancelled(true);
-            if (event.getCurrentItem() != null) {
-                if (event.getCurrentItem().getType() == Material.EMERALD) {
+            if (event.getCurrentItem() != null && event.getCurrentItem().getType() == Material.PAPER && event.getCurrentItem().hasItemMeta()) {
+                int cmd = event.getCurrentItem().getItemMeta().getCustomModelData();
+                if (cmd == 1003) {
                     plugin.getProgressManager().setPhase(player.getUniqueId(), "HAS_DYNAMITE");
                     player.closeInventory();
                     plugin.getPrologManager().giveCrystalsHonestly(player);
-                } else if (event.getCurrentItem().getType() == Material.REDSTONE) {
+                } else if (cmd == 1004) {
                     plugin.getProgressManager().setPhase(player.getUniqueId(), "ROULETTE");
                     startRoulette(player);
                 }
