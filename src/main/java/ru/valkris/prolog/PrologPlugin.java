@@ -22,22 +22,22 @@ public class PrologPlugin extends JavaPlugin {
         // Очистка старых (забагованных) голограмм от предыдущих запусков
         getServer().getScheduler().runTaskLater(this, () -> {
             for (org.bukkit.World w : getServer().getWorlds()) {
-                for (org.bukkit.entity.Entity e : w.getEntitiesByClass(org.bukkit.entity.ArmorStand.class)) {
-                    org.bukkit.entity.ArmorStand stand = (org.bukkit.entity.ArmorStand) e;
-                    if (stand.getCustomName() != null) {
-                        String name = org.bukkit.ChatColor.stripColor(stand.getCustomName());
-                        if (name.contains("Wynas") || name.contains("Незнакомец") || 
-                            name.contains("▼") || name.contains("Копай здесь") || name.contains("Ржавая кирка")) {
+                for (org.bukkit.entity.Entity e : w.getEntities()) {
+                    if (e instanceof org.bukkit.entity.ArmorStand) {
+                        org.bukkit.entity.ArmorStand stand = (org.bukkit.entity.ArmorStand) e;
+                        if (stand.getCustomName() != null) {
+                            String name = org.bukkit.ChatColor.stripColor(stand.getCustomName());
+                            if (name.contains("Wynas") || name.contains("Незнакомец") || 
+                                name.contains("▼") || name.contains("Копай здесь") || name.contains("Ржавая кирка")) {
+                                stand.remove();
+                            }
+                        } else if (stand.isInvisible() && stand.isSmall() && stand.isMarker() && !stand.hasGravity()) {
                             stand.remove();
                         }
                     } else if (e instanceof org.bukkit.entity.BlockDisplay) {
                         if ("PrologSecretGlow".equals(e.getCustomName())) {
                             e.remove();
                         }
-                    }
-                    } else if (stand.isInvisible() && stand.isSmall() && stand.isMarker() && !stand.hasGravity()) {
-                        // Очистка старых безымянных светящихся блоков (glow для фонаря/черепа)
-                        stand.remove();
                     }
                 }
             }
