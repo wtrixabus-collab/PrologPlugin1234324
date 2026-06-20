@@ -376,8 +376,6 @@ public class PrologListener implements Listener {
         // Обработка электро руды
         plugin.getCrystalManager().handleDrop(event);
     }
-        }
-    }
 
     // ==============================
     //   ВЫХОД
