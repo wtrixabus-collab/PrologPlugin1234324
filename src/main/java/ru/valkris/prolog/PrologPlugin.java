@@ -12,6 +12,7 @@ public class PrologPlugin extends JavaPlugin {
     private PacketManager packetManager;
     private MenuManager menuManager;
     private ProgressManager progressManager;
+    private SecretManager secretManager;
 
     @Override
     public void onEnable() {
@@ -29,6 +30,11 @@ public class PrologPlugin extends JavaPlugin {
                             name.contains("▼") || name.contains("Копай здесь") || name.contains("Ржавая кирка")) {
                             stand.remove();
                         }
+                    } else if (e instanceof org.bukkit.entity.BlockDisplay) {
+                        if ("PrologSecretGlow".equals(e.getCustomName())) {
+                            e.remove();
+                        }
+                    }
                     } else if (stand.isInvisible() && stand.isSmall() && stand.isMarker() && !stand.hasGravity()) {
                         // Очистка старых безымянных светящихся блоков (glow для фонаря/черепа)
                         stand.remove();
@@ -45,6 +51,7 @@ public class PrologPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(dialogManager, this);
         menuManager    = new MenuManager(this);
         progressManager= new ProgressManager(this);
+        secretManager  = new SecretManager(this);
         getServer().getPluginManager().registerEvents(menuManager, this);
 
         // Регистрируем команды
@@ -73,4 +80,5 @@ public class PrologPlugin extends JavaPlugin {
     public PacketManager getPacketManager()     { return packetManager; }
     public MenuManager getMenuManager()         { return menuManager; }
     public ProgressManager getProgressManager() { return progressManager; }
+    public SecretManager getSecretManager()     { return secretManager; }
 }

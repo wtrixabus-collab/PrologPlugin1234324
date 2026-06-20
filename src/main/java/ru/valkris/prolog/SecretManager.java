@@ -1,0 +1,155 @@
+package ru.valkris.prolog;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Sound;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public class SecretManager {
+    private final PrologPlugin plugin;
+    private final Map<String, Location> secrets = new HashMap<>();
+    private final Map<UUID, BlockDisplay> activeGlows = new HashMap<>();
+
+    public SecretManager(PrologPlugin plugin) {
+        this.plugin = plugin;
+        loadSecrets();
+        startHoverTask();
+    }
+
+    public void loadSecrets() {
+        secrets.clear();
+        if (plugin.getConfig().contains("secrets")) {
+            for (String key : plugin.getConfig().getConfigurationSection("secrets").getKeys(false)) {
+                String worldName = plugin.getConfig().getString("secrets." + key + ".world", "world");
+                org.bukkit.World world = Bukkit.getWorld(worldName);
+                if (world != null) {
+                    double x = plugin.getConfig().getDouble("secrets." + key + ".x");
+                    double y = plugin.getConfig().getDouble("secrets." + key + ".y");
+                    double z = plugin.getConfig().getDouble("secrets." + key + ".z");
+                    secrets.put(key, new Location(world, x, y, z));
+                }
+            }
+        }
+    }
+
+    public void addSecret(String name, Location loc) {
+        plugin.getConfig().set("secrets." + name + ".world", loc.getWorld().getName());
+        plugin.getConfig().set("secrets." + name + ".x", loc.getBlockX());
+        plugin.getConfig().set("secrets." + name + ".y", loc.getBlockY());
+        plugin.getConfig().set("secrets." + name + ".z", loc.getBlockZ());
+        plugin.saveConfig();
+        secrets.put(name, new Location(loc.getWorld(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
+    }
+
+    public String getSecretAt(Location loc) {
+        for (Map.Entry<String, Location> entry : secrets.entrySet()) {
+            Location sLoc = entry.getValue();
+            if (sLoc.getWorld().equals(loc.getWorld()) &&
+                sLoc.getBlockX() == loc.getBlockX() &&
+                sLoc.getBlockY() == loc.getBlockY() &&
+                sLoc.getBlockZ() == loc.getBlockZ()) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    private void startHoverTask() {
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    org.bukkit.block.Block target = player.getTargetBlockExact(4);
+                    String secretName = null;
+
+                    if (target != null) {
+                        Location bLoc = target.getLocation();
+                        // Проверка радиуса: ~3 блока от глаз до центра блока (это как раз вплотную к блоку)
+                        if (bLoc.clone().add(0.5, 0.5, 0.5).distance(player.getEyeLocation()) <= 3.5) {
+                            secretName = getSecretAt(bLoc);
+                        }
+                    }
+
+                    UUID uuid = player.getUniqueId();
+                    boolean found = secretName != null && plugin.getProgressManager().hasFoundSecret(uuid, secretName);
+
+                    if (secretName != null && !found) {
+                        BlockDisplay current = activeGlows.get(uuid);
+                        if (current == null || !current.getLocation().getBlock().equals(target)) {
+                            if (current != null) current.remove();
+
+                            Location spawnLoc = target.getLocation();
+                            BlockDisplay display = (BlockDisplay) spawnLoc.getWorld().spawnEntity(spawnLoc, EntityType.BLOCK_DISPLAY);
+                            display.setBlock(target.getBlockData());
+                            display.setGlowing(true);
+                            display.setPersistent(false);
+                            display.setCustomName("PrologSecretGlow");
+                            
+                            // Масштабируем чтобы не мерцало (Z-fighting)
+                            try {
+                                display.setTransformation(new Transformation(
+                                    new Vector3f(-0.01f, -0.01f, -0.01f),
+                                    new Quaternionf(),
+                                    new Vector3f(1.02f, 1.02f, 1.02f),
+                                    new Quaternionf()
+                                ));
+                            } catch (Throwable ignored) {} 
+
+                            for (Player other : Bukkit.getOnlinePlayers()) {
+                                if (!other.equals(player)) {
+                                    other.hideEntity(plugin, display);
+                                }
+                            }
+                            activeGlows.put(uuid, display);
+                        }
+                    } else {
+                        BlockDisplay current = activeGlows.remove(uuid);
+                        if (current != null) current.remove();
+                    }
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 3L);
+    }
+
+    public boolean onInteract(Player player, org.bukkit.block.Block block) {
+        String secretName = getSecretAt(block.getLocation());
+        if (secretName != null) {
+            UUID uuid = player.getUniqueId();
+            if (!plugin.getProgressManager().hasFoundSecret(uuid, secretName)) {
+                plugin.getProgressManager().addFoundSecret(uuid, secretName);
+                
+                // Выдаем награду
+                player.sendMessage(ChatColor.GOLD + "✦ Вы нашли секретку: " + ChatColor.WHITE + secretName + ChatColor.GOLD + "!");
+                player.sendMessage(ChatColor.GREEN + "[Система] " + ChatColor.WHITE + "Получено: 2000 денег (будет выдаваться в будущем).");
+                player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.2f);
+                
+                // Частицы
+                player.spawnParticle(org.bukkit.Particle.TOTEM, block.getLocation().add(0.5, 0.5, 0.5), 50, 0.5, 0.5, 0.5, 0.1);
+                
+                // Убираем подсветку
+                BlockDisplay current = activeGlows.remove(uuid);
+                if (current != null) current.remove();
+            } else {
+                player.sendMessage(ChatColor.GRAY + "Вы уже находили эту секретку.");
+            }
+            return true; // Секретка обработана
+        }
+        return false;
+    }
+    
+    public void cleanupPlayer(Player player) {
+        BlockDisplay current = activeGlows.remove(player.getUniqueId());
+        if (current != null) current.remove();
+    }
+}

@@ -90,6 +90,23 @@ public class PrologCommand implements CommandExecutor {
 
         switch (sub) {
 
+            case "secret_add": {
+                if (!(sender instanceof Player)) return true;
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.RED + "Использование: /prolog secret_add <имя>");
+                    return true;
+                }
+                Player p = (Player) sender;
+                org.bukkit.block.Block target = p.getTargetBlockExact(5);
+                if (target == null) {
+                    sender.sendMessage(ChatColor.RED + "Посмотри на блок, чтобы сделать его секреткой!");
+                    return true;
+                }
+                plugin.getSecretManager().addSecret(args[1], target.getLocation());
+                sender.sendMessage(ChatColor.GREEN + "✔ Секретка '" + args[1] + "' добавлена!");
+                return true;
+            }
+
             case "cam_add": {
                 if (!(sender instanceof Player)) return true;
                 Player p = (Player) sender;

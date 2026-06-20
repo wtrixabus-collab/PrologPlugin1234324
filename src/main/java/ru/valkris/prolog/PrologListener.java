@@ -48,6 +48,10 @@ public class PrologListener implements Listener {
                 } else if (stand.isInvisible() && stand.isSmall() && stand.isMarker() && !stand.hasGravity()) {
                     if (stand.isPersistent()) stand.remove();
                 }
+            } else if (e instanceof org.bukkit.entity.BlockDisplay) {
+                if ("PrologSecretGlow".equals(e.getCustomName()) && (e.isPersistent() || !e.isVisible())) {
+                    e.remove();
+                }
             }
         }
     }
@@ -206,6 +210,17 @@ public class PrologListener implements Listener {
         UUID uuid = player.getUniqueId();
         ExploreManager em = plugin.getExploreManager();
 
+        // Обработка секреток (ЛКМ / ПКМ)
+        if (event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK) {
+            org.bukkit.block.Block clicked = event.getClickedBlock();
+            if (clicked != null) {
+                if (plugin.getSecretManager().onInteract(player, clicked)) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
+
         // Клик ЛКМ по дерну (раскопка), особенно важно для режима Приключений
         if (em.isInDigQuest(uuid) && event.getAction() == Action.LEFT_CLICK_BLOCK) {
             org.bukkit.block.Block clicked = event.getClickedBlock();
@@ -357,5 +372,6 @@ public class PrologListener implements Listener {
         plugin.getDialogManager().removePlayer(player.getUniqueId());
         plugin.getPacketManager().cleanupPlayer(player);
         plugin.getPrologManager().cleanupPlayer(player);
+        plugin.getSecretManager().cleanupPlayer(player);
     }
 }

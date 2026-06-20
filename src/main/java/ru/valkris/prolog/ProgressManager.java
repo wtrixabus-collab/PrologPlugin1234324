@@ -34,6 +34,20 @@ public class ProgressManager {
         return config.getString(uuid.toString() + ".phase", "NONE");
     }
 
+    public boolean hasFoundSecret(UUID uuid, String secretName) {
+        java.util.List<String> found = config.getStringList(uuid.toString() + ".secrets");
+        return found.contains(secretName);
+    }
+
+    public void addFoundSecret(UUID uuid, String secretName) {
+        java.util.List<String> found = config.getStringList(uuid.toString() + ".secrets");
+        if (!found.contains(secretName)) {
+            found.add(secretName);
+            config.set(uuid.toString() + ".secrets", found);
+            try { config.save(file); } catch (IOException ignored) {}
+        }
+    }
+
     public void restoreProgress(Player player) {
         String phase = getPhase(player.getUniqueId());
         PrologManager pm = plugin.getPrologManager();
