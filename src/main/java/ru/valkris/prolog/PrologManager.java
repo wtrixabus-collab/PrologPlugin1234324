@@ -240,43 +240,78 @@ public class PrologManager {
 
         cameraLock.add(uuid);
 
-        java.util.List<String> rawPoints = plugin.getConfig().getStringList("cinematic.points");
-        if (rawPoints == null || rawPoints.isEmpty()) {
-            // Если точки не настроены — просто плавно поворачиваем голову (стандартно)
-            Location npcLoc = npc.getEntity().getLocation().add(0, 1.0, 0);
-            float[] angles = CameraUtil.calcAngles(player.getLocation(), npcLoc);
-            plugin.getCameraUtil().smoothRotate(player, angles[0], angles[1], 50, () -> {
-                cameraLock.remove(uuid);
-                spawnArrow(player, npc);
-                showNpcHint(player, role);
-            });
-            return;
-        }
-
-        // Если точки есть — делаем настраиваемый пролет
-        java.util.List<Location> points = new java.util.ArrayList<>();
-        org.bukkit.World world = player.getWorld();
-        for (String s : rawPoints) {
-            String[] parts = s.split(",");
-            if (parts.length >= 5) {
-                points.add(new Location(world, 
-                    Double.parseDouble(parts[0]), 
-                    Double.parseDouble(parts[1]), 
-                    Double.parseDouble(parts[2]), 
-                    Float.parseFloat(parts[3]), 
-                    Float.parseFloat(parts[4])
-                ));
+        // Прячем стенды с именами, чтобы не видеть их в Spectator режиме
+        for (java.util.Map<Integer, org.bukkit.entity.ArmorStand> map : npcNameStands.values()) {
+            for (org.bukkit.entity.ArmorStand s : map.values()) {
+                if (s != null) player.hideEntity(plugin, s);
             }
         }
+
+        Location start = player.getLocation().clone();
+        Location npcLoc = npc.getEntity().getLocation().clone();
         
-        Location end = points.get(points.size() - 1).clone();
+        java.util.List<Location> points = new java.util.ArrayList<>();
+        points.add(start); // Первая точка - где мы стоим!
+        
+        java.util.List<String> rawPoints = plugin.getConfig().getStringList("cinematic.points");
+        if (rawPoints != null && !rawPoints.isEmpty()) {
+            org.bukkit.World world = player.getWorld();
+            for (String s : rawPoints) {
+                String[] parts = s.split(",");
+                if (parts.length >= 5) {
+                    points.add(new Location(world, 
+                        Double.parseDouble(parts[0]), 
+                        Double.parseDouble(parts[1]), 
+                        Double.parseDouble(parts[2]), 
+                        Float.parseFloat(parts[3]), 
+                        Float.parseFloat(parts[4])
+                    ));
+                }
+            }
+        } else {
+            // Дефолтный полет (блокбастер)
+            Location up = start.clone().add(0, 5, -3);
+            up.setPitch(20f);
+            points.add(up);
+            
+            Location over = npcLoc.clone().add(5, 4, 5);
+            float[] anglesOver = CameraUtil.calcAngles(over, npcLoc);
+            over.setYaw(anglesOver[0]);
+            over.setPitch(anglesOver[1]);
+            points.add(over);
+            
+            Location face = npcLoc.clone().add(npcLoc.getDirection().multiply(2));
+            face.add(0, 1.5, 0);
+            float[] anglesFace = CameraUtil.calcAngles(face, npcLoc.clone().add(0, 1.5, 0));
+            face.setYaw(anglesFace[0]);
+            face.setPitch(anglesFace[1]);
+            points.add(face);
+        }
+        
+        // Финальная точка - снова где мы стоим!
+        Location end = start.clone();
+        float[] anglesEnd = CameraUtil.calcAngles(start, npcLoc.clone().add(0, 1.0, 0));
+        end.setYaw(anglesEnd[0]);
+        end.setPitch(anglesEnd[1]);
+        points.add(end);
         
         int duration = plugin.getConfig().getInt("cinematic.duration", 140);
         
         plugin.getCameraUtil().playCinematic(player, points, duration, () -> {
             cameraLock.remove(uuid);
+            
+            // Возвращаем имена
+            for (java.util.Map<Integer, org.bukkit.entity.ArmorStand> map : npcNameStands.values()) {
+                for (org.bukkit.entity.ArmorStand s : map.values()) {
+                    if (s != null) player.showEntity(plugin, s);
+                }
+            }
+            
             spawnArrow(player, npc);
             showNpcHint(player, role);
+            
+            // На всякий случай еще раз жестко ставим Adventure и точную позицию
+            player.setGameMode(org.bukkit.GameMode.ADVENTURE);
             player.teleport(end);
         });
     }

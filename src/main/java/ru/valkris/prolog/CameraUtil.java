@@ -63,8 +63,11 @@ public class CameraUtil {
                 float newYaw   = fStartYaw + yawDiff * s;
                 float newPitch = fStartP   + (fTargetP - fStartP) * s;
 
-                // Отправляем пакет POSITION_LOOK — самый точный способ
-                sendRotationPacket(player, newYaw, newPitch);
+                // Используем обычный телепорт
+                Location frame = player.getLocation().clone();
+                frame.setYaw(newYaw);
+                frame.setPitch(newPitch);
+                player.teleport(frame);
 
                 if (step >= durationTicks) {
                     // Финальная позиция — фиксируем на сервере тоже
@@ -85,30 +88,7 @@ public class CameraUtil {
      * Отправляем пакет INPUT_ROTATION с locked=true.
      * Без ProtocolLib — невозможно, поэтому используем overwrite loop.
      */
-    private void sendRotationPacket(Player player, float yaw, float pitch) {
-        try {
-            PacketContainer packet = ProtocolLibrary.getProtocolManager()
-                    .createPacket(PacketType.Play.Server.POSITION);
 
-            Location loc = player.getLocation();
-            packet.getDoubles()
-                    .write(0, loc.getX())
-                    .write(1, loc.getY())
-                    .write(2, loc.getZ());
-            packet.getFloat()
-                    .write(0, yaw)
-                    .write(1, pitch);
-            // 0x00 = абсолютные координаты и углы
-            packet.getIntegers().write(0, 0);
-            packet.getIntegers().write(1, 0);
-
-            ProtocolLibrary.getProtocolManager().sendServerPacket(player, packet);
-
-        } catch (Exception e) {
-            // Fallback — setRotation каждый тик перебивает мышь
-            player.setRotation(yaw, pitch);
-        }
-    }
 
     /**
      * Вычисляет yaw и pitch для взгляда из playerLoc на targetLoc
@@ -120,13 +100,11 @@ public class CameraUtil {
             return;
         }
 
-        // Подготавливаем точки для Catmull-Rom
         java.util.List<Location> p = new java.util.ArrayList<>();
-        p.add(points.get(0)); // P0 (виртуальная)
+        p.add(points.get(0));
         p.addAll(points);
-        p.add(points.get(points.size() - 1)); // Pn (виртуальная)
+        p.add(points.get(points.size() - 1));
 
-        // Подготавливаем углы, чтобы не было резких разворотов на 360 градусов
         float[] yaws = new float[p.size()];
         yaws[0] = p.get(0).getYaw();
         for(int i = 1; i < p.size(); i++) {
@@ -137,11 +115,8 @@ public class CameraUtil {
             yaws[i] = curr;
         }
 
-        // Включаем полет, чтобы клиент не применял гравитацию (убирает дергание)
-        boolean wasAllowFlight = player.getAllowFlight();
-        boolean wasFlying = player.isFlying();
-        player.setAllowFlight(true);
-        player.setFlying(true);
+        org.bukkit.GameMode oldMode = player.getGameMode();
+        player.setGameMode(org.bukkit.GameMode.SPECTATOR);
 
         new BukkitRunnable() {
             int step = 0;
@@ -154,7 +129,6 @@ public class CameraUtil {
                 float t = (float) step / durationTicks;
                 if (t > 1.0f) t = 1.0f;
 
-                // Плавность (ease-in-out)
                 float s = t < 0.5f ? 4f * t * t * t : 1f - (float) Math.pow(-2f * t + 2f, 3) / 2f;
 
                 float totalSegments = points.size() - 1;
@@ -179,11 +153,10 @@ public class CameraUtil {
                 float pitch = (float) catmullRom(localT, p0.getPitch(), p1.getPitch(), p2.getPitch(), p3.getPitch());
 
                 Location frame = new Location(p1.getWorld(), x, y, z, yaw, pitch);
-                sendPositionPacket(player, frame);
+                player.teleport(frame);
 
                 if (step >= durationTicks) {
-                    player.setFlying(wasFlying);
-                    player.setAllowFlight(wasAllowFlight);
+                    player.setGameMode(oldMode);
                     if (onFinish != null) onFinish.run();
                     cancel();
                 }
@@ -200,19 +173,7 @@ public class CameraUtil {
         );
     }
 
-    private void sendPositionPacket(Player player, Location loc) {
-        try {
-            PacketContainer packet = ProtocolLibrary.getProtocolManager().createPacket(PacketType.Play.Server.POSITION);
-            packet.getDoubles().write(0, loc.getX()).write(1, loc.getY()).write(2, loc.getZ());
-            packet.getFloat().write(0, loc.getYaw()).write(1, loc.getPitch());
-            packet.getIntegers().write(0, 0); // Абсолютные координаты (flags = 0)
-            // Teleport ID = 0 (уже не нужен для зрителей так строго, но можно поставить 0)
-            
-            ProtocolLibrary.getProtocolManager().sendServerPacket(player, packet);
-        } catch (Exception e) {
-            player.teleport(loc);
-        }
-    }
+
 
     public static float[] calcAngles(Location from, Location to) {
         double dx   = to.getX() - from.getX();
