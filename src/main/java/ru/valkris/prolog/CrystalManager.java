@@ -218,7 +218,10 @@ public class CrystalManager {
         player.playSound(target, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.0f, 1.0f);
         player.spawnParticle(Particle.BLOCK_CRACK, target.clone().add(0.5, 0.5, 0.5), 40, 0.3, 0.3, 0.3, 0, Bukkit.createBlockData(Material.AMETHYST_CLUSTER));
         
+        
+        // Выдаем руду
         player.getInventory().addItem(getElectroOre(target));
+
         
         Map<Location, List<Entity>> myDisplays = activeDisplays.get(uuid);
         if (myDisplays != null && myDisplays.containsKey(target)) {

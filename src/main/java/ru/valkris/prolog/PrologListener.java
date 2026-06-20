@@ -20,7 +20,7 @@ import org.bukkit.event.player.*;
 import java.util.UUID;
 
 public class PrologListener implements Listener {
-
+    
     @EventHandler
     public void onChunkLoad(org.bukkit.event.world.ChunkLoadEvent event) {
         // Очистка старых персистентных голограмм в чанке
@@ -29,10 +29,10 @@ public class PrologListener implements Listener {
                 org.bukkit.entity.ArmorStand stand = (org.bukkit.entity.ArmorStand) e;
                 if (stand.getCustomName() != null) {
                     String name = org.bukkit.ChatColor.stripColor(stand.getCustomName());
-                    if (name.contains("Wynas") || name.contains("Незнакомец") || 
-                        name.contains("▼") || name.contains("Копай здесь") || name.contains("Ржавая кирка")) {
+                    if (name.contains("Wynas") || name.contains("Незнакомец") ||
+                    name.contains("▼") || name.contains("Копай здесь") || name.contains("Ржавая кирка")) {
                         // Удаляем только если это не активная локальная голограмма текущего онлайна
-                        // Но так как активные голограммы setPersistent(false), 
+                        // Но так как активные голограммы setPersistent(false),
                         // а багнутые старые сохранены в мире, мы можем проверить это:
                         if (stand.isPersistent()) {
                             // Чтобы случайно не удалить нужные, лучше просто удалять все невидимые квестовые
@@ -45,33 +45,33 @@ public class PrologListener implements Listener {
                             if (!isActive) stand.remove();
                         }
                     }
-                } else if (stand.isInvisible() && stand.isSmall() && stand.isMarker() && !stand.hasGravity()) {
+                    } else if (stand.isInvisible() && stand.isSmall() && stand.isMarker() && !stand.hasGravity()) {
                     if (stand.isPersistent()) stand.remove();
                 }
-            } else if (e instanceof org.bukkit.entity.BlockDisplay) {
+                } else if (e instanceof org.bukkit.entity.BlockDisplay) {
                 if ("PrologSecretGlow".equals(e.getCustomName()) && e.isPersistent()) {
                     e.remove();
                 }
             }
         }
     }
-
-
+    
+    
     @EventHandler
     public void onInventoryClick(org.bukkit.event.inventory.InventoryClickEvent event) {
         if (event.getCurrentItem() != null && event.getCurrentItem().getType() == Material.PAPER &&
-            event.getCurrentItem().hasItemMeta() && event.getCurrentItem().getItemMeta().getDisplayName().contains("Меню")) {
+        event.getCurrentItem().hasItemMeta() && event.getCurrentItem().getItemMeta().getDisplayName().contains("Меню")) {
             event.setCancelled(true);
         }
     }
-
-
+    
+    
     private final PrologPlugin plugin;
-
+    
     public PrologListener(PrologPlugin plugin) {
         this.plugin = plugin;
     }
-
+    
     // ==============================
     //   ВХОД НА СЕРВЕР
     // ==============================
@@ -89,7 +89,7 @@ public class PrologListener implements Listener {
         
         plugin.getProgressManager().restoreProgress(player);
     }
-
+    
     // ==============================
     //   ЕДИНЫЙ ОБРАБОТЧИК ДВИЖЕНИЯ
     //   Один метод — нет конфликтов между двумя EventHandler
@@ -100,17 +100,17 @@ public class PrologListener implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         PrologManager pm = plugin.getPrologManager();
-
+        
         if (!pm.isInProlog(uuid)) return;
-
+        
         Location from = event.getFrom();
         Location to   = event.getTo();
         if (to == null) return;
-
+        
         boolean movedXZ = from.getBlockX() != to.getBlockX()
-                || from.getBlockZ() != to.getBlockZ();
+        || from.getBlockZ() != to.getBlockZ();
         boolean movedY  = to.getY() > from.getY() + 0.05;
-
+        
         // 1. Проверяем прыжок (встать) — только если canStand
         if (movedY && pm.canStand(uuid)) {
             pm.onPlayerJump(player);
@@ -123,7 +123,7 @@ public class PrologListener implements Listener {
             }
             return;
         }
-
+        
         // 2. Блокируем XZ движение если нужно
         if (pm.shouldBlockMovement(player)) {
             if (movedXZ || (to.getY() < from.getY() - 0.1)) {
@@ -134,7 +134,7 @@ public class PrologListener implements Listener {
             }
         }
     }
-
+    
     // ==============================
     //   ПКМ ПО NPC
     // ==============================
@@ -145,10 +145,10 @@ public class PrologListener implements Listener {
         PrologManager pm = plugin.getPrologManager();
         ExploreManager em = plugin.getExploreManager();
         NPC npc = event.getNPC();
-
+        
         int strangerId = plugin.getConfig().getInt("npc.stranger_id", 1);
         int elderId    = plugin.getConfig().getInt("npc.elder_id", 2);
-
+        
         // Фаза кирки — вернулся к Старейшине с киркой
         if (em.hasPickaxe(uuid) && npc.getId() == elderId) {
             if (plugin.getProgressManager().getPhase(uuid).equals("HAS_PICKAXE")) {
@@ -157,26 +157,26 @@ public class PrologListener implements Listener {
                 return;
             }
         }
-
+        
         // Финальный диалог после сбора кристаллов
         if (plugin.getProgressManager().getPhase(uuid).equals("CRYSTALS_COLLECTED") && npc.getId() == elderId) {
             plugin.getPrologManager().startVictoryElderDialog(player);
             return;
         }
-
+        
         // Квест раскопки — не даём говорить, пока не принесёт кирку
         if (em.isInDigQuest(uuid) && npc.getId() == elderId) {
             player.sendMessage(org.bukkit.ChatColor.GRAY.toString() + org.bukkit.ChatColor.ITALIC + "* Сначала принеси то, что нашёл под дёрном... *");
             return;
         }
-
+        
         // Фаза осмотра — только Старейшина
         if ((em.isInExplore(uuid) || em.isExploreComplete(uuid)) && npc.getId() == elderId) {
             if (!em.isExploreComplete(uuid)) {
                 // Осмотр ещё не завершён
                 player.sendMessage(org.bukkit.ChatColor.GRAY.toString()
-                        + org.bukkit.ChatColor.ITALIC
-                        + "* Сначала осмотри лагерь... *");
+                + org.bukkit.ChatColor.ITALIC
+                + "* Сначала осмотри лагерь... *");
                 return;
             }
             // Осмотр завершён — финальный диалог
@@ -184,7 +184,7 @@ public class PrologListener implements Listener {
             pm.startFinalElderDialog(player);
             return;
         }
-
+        
         // Начальная фаза пролога — но только если НЕ в фазе осмотра/раскопок
         if (pm.isInProlog(uuid) && !pm.isInDialog(uuid)) {
             if (npc.getId() == strangerId)   pm.startNPCDialog(player, "stranger");
@@ -192,7 +192,7 @@ public class PrologListener implements Listener {
             return;
         }
     }
-
+    
     // ==============================
     //   ВЫХОД
     // ==============================
@@ -201,25 +201,25 @@ public class PrologListener implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         PrologManager pm = plugin.getPrologManager();
-
+        
         if (!pm.isInProlog(uuid) || !pm.isWaitingPotion(uuid)) return;
         if (event.getItem().getType() != Material.POTION) return;
-
+        
         plugin.getServer().getScheduler().runTaskLater(plugin,
-                () -> pm.onPotionDrank(player), 5L);
+        () -> pm.onPotionDrank(player), 5L);
     }
-
+    
     // ==============================
     //   ОСМОТР ОБЪЕКТОВ (ПКМ рядом с фонарём/черепом)
     // ==============================
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
         if (event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) return;
-
+        
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         ExploreManager em = plugin.getExploreManager();
-
+        
         // Обработка секреток (ЛКМ / ПКМ)
         if (event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK) {
             org.bukkit.block.Block clicked = event.getClickedBlock();
@@ -230,7 +230,7 @@ public class PrologListener implements Listener {
                 }
             }
         }
-
+        
         // Клик ЛКМ по блокам и воздуху (для фейк-блоков)
         if (event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK || event.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_AIR) {
             org.bukkit.block.Block clicked = event.getClickedBlock();
@@ -249,15 +249,6 @@ public class PrologListener implements Listener {
                 }
             }
         }
-                if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS") && plugin.getCrystalManager().isCrystal(clicked.getLocation())) {
-                    if (plugin.getCrystalManager().tryMineCrystal(player, clicked)) {
-                        event.setCancelled(true);
-                        return;
-                    }
-                }
-            }
-        }
-
         // Обработка клика по сундуку под дерном
         if (em.isDigComplete(uuid) && !em.hasPickaxe(uuid) && event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             org.bukkit.block.Block clicked = event.getClickedBlock();
@@ -265,14 +256,14 @@ public class PrologListener implements Listener {
             if (clicked != null && digLoc != null) {
                 // Если кликнул по дерну (который локально воздух) или по самому сундуку
                 if ((clicked.getX() == digLoc.getBlockX() && clicked.getY() == digLoc.getBlockY() && clicked.getZ() == digLoc.getBlockZ()) ||
-                    (clicked.getType() == Material.CHEST)) {
+                (clicked.getType() == Material.CHEST)) {
                     event.setCancelled(true);
                     
                     // Повторно отправляем локальный пакет воздуха, чтобы дерн не возвращался
                     plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                         plugin.getPacketManager().setBlockLocal(player, digLoc, Material.AIR);
                     }, 1L);
-
+                    
                     // Открываем сундук принудительно
                     org.bukkit.block.Block chestBlock = em.getDigChestBlock();
                     if (chestBlock != null && chestBlock.getState() instanceof org.bukkit.block.Chest) {
@@ -286,7 +277,7 @@ public class PrologListener implements Listener {
 
         if (!em.isInExplore(uuid)) return;
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK
-                && event.getAction() != Action.RIGHT_CLICK_AIR) return;
+        && event.getAction() != Action.RIGHT_CLICK_AIR) return;
 
         // Проверяем близость к объекту
         String obj = em.getNearbyObject(player.getLocation());
@@ -296,121 +287,121 @@ public class PrologListener implements Listener {
         em.tryInteract(player, obj);
     }
 
-    // ==============================
-    //   НПС СТАРЕЙШИНА В ФАЗЕ ОСМОТРА
-    //   Если осмотр не завершён — нельзя говорить
-    // ==============================
-    // (обработка в onNPCRightClick ниже)
+// ==============================
+//   НПС СТАРЕЙШИНА В ФАЗЕ ОСМОТРА
+//   Если осмотр не завершён — нельзя говорить
+// ==============================
+// (обработка в onNPCRightClick ниже)
 
-    // ==============================
-    //   БЛОКИРОВКА ЛОМКИ В ПРОЛОГЕ
-    // ==============================
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onBlockBreak(BlockBreakEvent event) {
-        Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-        PrologManager pm = plugin.getPrologManager();
-        ExploreManager em = plugin.getExploreManager();
-
-        // Квест кристаллов (добыча)
-        if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS")) {
-            if (plugin.getCrystalManager().isCrystal(event.getBlock().getLocation())) {
-                plugin.getCrystalManager().tryMineCrystal(player, event.getBlock());
-                event.setCancelled(true);
-                return;
-            }
-        }
-
-        // Квест раскопки — блок уже убирается в onBlockDamage, здесь только отменяем
-        if (em.isInDigQuest(uuid)) {
+// ==============================
+//   БЛОКИРОВКА ЛОМКИ В ПРОЛОГЕ
+// ==============================
+@EventHandler(priority = EventPriority.HIGHEST)
+public void onBlockBreak(BlockBreakEvent event) {
+    Player player = event.getPlayer();
+    UUID uuid = player.getUniqueId();
+    PrologManager pm = plugin.getPrologManager();
+    ExploreManager em = plugin.getExploreManager();
+    
+    // Квест кристаллов (добыча)
+    if (plugin.getProgressManager().getPhase(uuid).equals("MINE_CRYSTALS")) {
+        if (plugin.getCrystalManager().isCrystal(event.getBlock().getLocation())) {
+            plugin.getCrystalManager().tryMineCrystal(player, event.getBlock());
             event.setCancelled(true);
             return;
         }
+    }
+    
+    // Квест раскопки — блок уже убирается в onBlockDamage, здесь только отменяем
+    if (em.isInDigQuest(uuid)) {
+        event.setCancelled(true);
+        return;
+    }
+    
+    // В прологе — запрещаем всё остальное
+    if (pm.isInProlog(uuid)) {
+        event.setCancelled(true);
+    }
+}
 
-        // В прологе — запрещаем всё остальное
-        if (pm.isInProlog(uuid)) {
+// ==============================
+//   КОПАНИЕ ДЁРНА — МГНОВЕННО РУКОЙ
+// ==============================
+@EventHandler(priority = EventPriority.HIGHEST)
+public void onBlockDamage(BlockDamageEvent event) {
+    Player player = event.getPlayer();
+    UUID uuid = player.getUniqueId();
+    PrologManager pm = plugin.getPrologManager();
+    ExploreManager em = plugin.getExploreManager();
+    
+    // Квест раскопки — не зависит от isInProlog!
+    if (em.isInDigQuest(uuid)) {
+        em.onDirtDamage(player, event.getBlock());
+        event.setCancelled(true);
+        return;
+    }
+    
+    // В прологе — блокируем все анимации копания
+    if (pm.isInProlog(uuid)) {
+        event.setCancelled(true);
+    }
+}
+
+// ==============================
+//   ОТКРЫТИЕ СУНДУКА — ВЫДАЁМ КИРКУ
+// ==============================
+@EventHandler
+public void onInventoryOpen(InventoryOpenEvent event) {
+    if (!(event.getPlayer() instanceof Player)) return;
+    Player player = (Player) event.getPlayer();
+    if (event.getInventory().getType() != InventoryType.CHEST) return;
+    plugin.getExploreManager().onChestOpen(player);
+}
+
+
+
+// ==============================
+//   БЛОКИРОВКА УРОНА И ГОЛОДА
+// ==============================
+@EventHandler
+public void onDamage(EntityDamageEvent event) {
+    if (!(event.getEntity() instanceof Player)) return;
+    if (plugin.getPrologManager().isInProlog(((Player) event.getEntity()).getUniqueId()))
+    event.setCancelled(true);
+}
+
+@EventHandler
+public void onHunger(FoodLevelChangeEvent event) {
+    if (!(event.getEntity() instanceof Player)) return;
+    if (plugin.getPrologManager().isInProlog(((Player) event.getEntity()).getUniqueId()))
+    event.setCancelled(true);
+}
+
+// ==============================
+@EventHandler
+public void onDropQuestItem(org.bukkit.event.player.PlayerDropItemEvent event) {
+    Player player = event.getPlayer();
+    if (plugin.getPrologManager().isInProlog(player.getUniqueId()) || plugin.getProgressManager().getPhase(player.getUniqueId()).equals("MINE_CRYSTALS")) {
+        org.bukkit.Material type = event.getItemDrop().getItemStack().getType();
+        if (type == org.bukkit.Material.POTION || type == org.bukkit.Material.GLASS_BOTTLE || type == org.bukkit.Material.IRON_PICKAXE) {
             event.setCancelled(true);
         }
     }
+    
+    // Обработка электро руды
+    plugin.getCrystalManager().handleDrop(event);
+}
 
-    // ==============================
-    //   КОПАНИЕ ДЁРНА — МГНОВЕННО РУКОЙ
-    // ==============================
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onBlockDamage(BlockDamageEvent event) {
-        Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-        PrologManager pm = plugin.getPrologManager();
-        ExploreManager em = plugin.getExploreManager();
-
-        // Квест раскопки — не зависит от isInProlog!
-        if (em.isInDigQuest(uuid)) {
-            em.onDirtDamage(player, event.getBlock());
-            event.setCancelled(true);
-            return;
-        }
-
-        // В прологе — блокируем все анимации копания
-        if (pm.isInProlog(uuid)) {
-            event.setCancelled(true);
-        }
-    }
-
-    // ==============================
-    //   ОТКРЫТИЕ СУНДУКА — ВЫДАЁМ КИРКУ
-    // ==============================
-    @EventHandler
-    public void onInventoryOpen(InventoryOpenEvent event) {
-        if (!(event.getPlayer() instanceof Player)) return;
-        Player player = (Player) event.getPlayer();
-        if (event.getInventory().getType() != InventoryType.CHEST) return;
-        plugin.getExploreManager().onChestOpen(player);
-    }
-
-
-
-    // ==============================
-    //   БЛОКИРОВКА УРОНА И ГОЛОДА
-    // ==============================
-    @EventHandler
-    public void onDamage(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player)) return;
-        if (plugin.getPrologManager().isInProlog(((Player) event.getEntity()).getUniqueId()))
-            event.setCancelled(true);
-    }
-
-    @EventHandler
-    public void onHunger(FoodLevelChangeEvent event) {
-        if (!(event.getEntity() instanceof Player)) return;
-        if (plugin.getPrologManager().isInProlog(((Player) event.getEntity()).getUniqueId()))
-            event.setCancelled(true);
-    }
-
-    // ==============================
-    @EventHandler
-    public void onDropQuestItem(org.bukkit.event.player.PlayerDropItemEvent event) {
-        Player player = event.getPlayer();
-        if (plugin.getPrologManager().isInProlog(player.getUniqueId()) || plugin.getProgressManager().getPhase(player.getUniqueId()).equals("MINE_CRYSTALS")) {
-            org.bukkit.Material type = event.getItemDrop().getItemStack().getType();
-            if (type == org.bukkit.Material.POTION || type == org.bukkit.Material.GLASS_BOTTLE || type == org.bukkit.Material.IRON_PICKAXE) {
-                event.setCancelled(true);
-            }
-        }
-        
-        // Обработка электро руды
-        plugin.getCrystalManager().handleDrop(event);
-    }
-
-    // ==============================
-    //   ВЫХОД
-    // ==============================
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-        plugin.getDialogManager().removePlayer(player.getUniqueId());
-        plugin.getPacketManager().cleanupPlayer(player);
-        plugin.getPrologManager().cleanupPlayer(player);
-        plugin.getSecretManager().cleanupPlayer(player);
-        plugin.getCrystalManager().cleanupPlayer(player);
-    }
+// ==============================
+//   ВЫХОД
+// ==============================
+@EventHandler
+public void onQuit(PlayerQuitEvent event) {
+    Player player = event.getPlayer();
+    plugin.getDialogManager().removePlayer(player.getUniqueId());
+    plugin.getPacketManager().cleanupPlayer(player);
+    plugin.getPrologManager().cleanupPlayer(player);
+    plugin.getSecretManager().cleanupPlayer(player);
+    plugin.getCrystalManager().cleanupPlayer(player);
+}
 }
