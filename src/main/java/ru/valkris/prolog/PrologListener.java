@@ -34,7 +34,7 @@ public class PrologListener implements Listener {
                         // Удаляем только если это не активная локальная голограмма текущего онлайна
                         // Но так как активные голограммы setPersistent(false), 
                         // а багнутые старые сохранены в мире, мы можем проверить это:
-                        if (stand.isPersistent() || !stand.isVisible()) {
+                        if (stand.isPersistent()) {
                             // Чтобы случайно не удалить нужные, лучше просто удалять все невидимые квестовые
                             // Активные стенды тоже невидимые, но они хранятся в мапах.
                             // Проще всего: если он есть, пусть удаляется. Активные переспавнятся.
@@ -49,7 +49,7 @@ public class PrologListener implements Listener {
                     if (stand.isPersistent()) stand.remove();
                 }
             } else if (e instanceof org.bukkit.entity.BlockDisplay) {
-                if ("PrologSecretGlow".equals(e.getCustomName()) && (e.isPersistent() || !e.isVisible())) {
+                if ("PrologSecretGlow".equals(e.getCustomName()) && e.isPersistent()) {
                     e.remove();
                 }
             }
