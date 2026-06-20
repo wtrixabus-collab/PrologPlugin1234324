@@ -162,63 +162,6 @@ public class CrystalManager {
             myDisplays.put(loc, ents);
         }
     }
-            
-            // Если уже есть дисплеи - пропускаем
-            if (myDisplays.containsKey(loc)) continue;
-            
-            // Убеждаемся, что локально это аметист
-            plugin.getPacketManager().setBlockLocal(player, loc, Material.AMETHYST_BLOCK);
-
-            List<Entity> ents = new ArrayList<>();
-            World w = loc.getWorld();
-
-            // Текст "выкопай меня"
-            ArmorStand text = (ArmorStand) w.spawnEntity(loc.clone().add(0.5, 1.5, 0.5), EntityType.ARMOR_STAND);
-            text.setVisible(false);
-            text.setGravity(false);
-            text.setMarker(true);
-            text.setCustomName(ChatColor.LIGHT_PURPLE + "Выкопай меня");
-            text.setCustomNameVisible(true);
-            text.setPersistent(false);
-            ents.add(text);
-
-            // Кирка (ItemDisplay)
-            ItemDisplay pickaxe = (ItemDisplay) w.spawnEntity(loc.clone().add(0.5, 0.8, 0.5), EntityType.ITEM_DISPLAY);
-            pickaxe.setItemStack(new ItemStack(Material.IRON_PICKAXE));
-            pickaxe.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-            pickaxe.setPersistent(false);
-            try {
-                pickaxe.setTransformation(new Transformation(
-                        new Vector3f(), new Quaternionf(), new Vector3f(0.5f, 0.5f, 0.5f), new Quaternionf()
-                ));
-            } catch (Throwable ignored) {}
-            ents.add(pickaxe);
-
-            // Обводка блока
-            BlockDisplay glow = (BlockDisplay) w.spawnEntity(loc.clone(), EntityType.BLOCK_DISPLAY);
-            glow.setBlock(Bukkit.createBlockData(Material.AMETHYST_BLOCK));
-            glow.setGlowing(true);
-            glow.setPersistent(false);
-            glow.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-            try {
-                glow.setTransformation(new Transformation(
-                    new Vector3f(-0.01f, -0.01f, -0.01f),
-                    new Quaternionf(),
-                    new Vector3f(1.02f, 1.02f, 1.02f),
-                    new Quaternionf()
-                ));
-            } catch (Throwable ignored) {} 
-            ents.add(glow);
-
-            // Прячем от всех кроме владельца
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                if (!p.equals(player)) {
-                    for (Entity e : ents) p.hideEntity(plugin, e);
-                }
-            }
-            myDisplays.put(loc, ents);
-        }
-    }
 
     public boolean isCrystal(Location loc) {
         return crystals.contains(loc);
