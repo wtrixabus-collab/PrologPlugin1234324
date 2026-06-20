@@ -892,7 +892,13 @@ public class PrologManager {
         try {
             net.citizensnpcs.api.npc.NPC npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getById(npcId);
             if (npc != null && npc.isSpawned()) {
-                plugin.getPacketManager().setEntityNameLocal(player, npc.getEntity(), name);
+                org.bukkit.entity.Entity entity = npc.getEntity();
+                plugin.getPacketManager().setEntityNameLocal(player, entity, name);
+                
+                // Чтобы никнейм показывался даже если у Citizens он отключен
+                if (!entity.isCustomNameVisible()) {
+                    entity.setCustomNameVisible(true);
+                }
             }
         } catch (Exception e) {
             plugin.getLogger().warning("renameNPCLocal error: " + e.getMessage());

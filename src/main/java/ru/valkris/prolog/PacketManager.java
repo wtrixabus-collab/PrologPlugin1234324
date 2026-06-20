@@ -163,21 +163,27 @@ public class PacketManager {
         customNames.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>()).put(entity.getEntityId(), name);
         try {
             PacketContainer packet = pm.createPacket(PacketType.Play.Server.ENTITY_METADATA);
-
             packet.getIntegers().write(0, entity.getEntityId());
 
             List<WrappedDataValue> dataValues = new ArrayList<>();
-            // Index 2 = custom name (Optional<Component>)
             WrappedChatComponent component = WrappedChatComponent.fromText(name);
-            dataValues.add(new WrappedDataValue(2,
-                    WrappedDataWatcher.Registry.getChatComponentSerializer(true),
-                    Optional.of(component.getHandle())));
-            // Index 3 = custom name visible (boolean)
-            dataValues.add(new WrappedDataValue(3,
-                    WrappedDataWatcher.Registry.get(Boolean.class), true));
+            dataValues.add(new WrappedDataValue(2, WrappedDataWatcher.Registry.getChatComponentSerializer(true), Optional.of(component.getHandle())));
+            dataValues.add(new WrappedDataValue(3, WrappedDataWatcher.Registry.get(Boolean.class), true));
 
             packet.getDataValueCollectionModifier().write(0, dataValues);
             pm.sendServerPacket(player, packet);
+            
+            new BukkitRunnable() {
+                @Override
+                public void run() {
+                    if (player.isOnline() && entity.isValid()) {
+                        try {
+                            pm.sendServerPacket(player, packet);
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }.runTaskLater(plugin, 10L);
+            
         } catch (Exception e) {
             plugin.getLogger().warning("[PacketManager] setEntityNameLocal error: " + e.getMessage());
         }
