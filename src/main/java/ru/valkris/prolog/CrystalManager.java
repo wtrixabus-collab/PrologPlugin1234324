@@ -344,6 +344,15 @@ public class CrystalManager {
         "Какого чёрта ты делаешь?! Не смей подрывать лагерь!"
     };
 
+    private final String[] elderCurses = {
+        "Ты что творишь, дурак?! Хватит бросать эти кристаллы!",
+        "Ещё один взрыв, и ты отправишься в карцер!",
+        "Ты хочешь нас всех здесь похоронить?!",
+        "Прекрати немедленно! Это тебе не игрушки!",
+        "Твои выходки сведут нас всех в могилу!",
+        "Какого чёрта ты делаешь?! Не смей подрывать лагерь!"
+    };
+
     private void addAnger(Player player, int amount) {
         UUID uuid = player.getUniqueId();
         int current = angerLevels.getOrDefault(uuid, 0) + amount;
