@@ -393,16 +393,15 @@ public void onDropQuestItem(org.bukkit.event.player.PlayerDropItemEvent event) {
         if (type == org.bukkit.Material.POTION || type == org.bukkit.Material.GLASS_BOTTLE || type == org.bukkit.Material.IRON_PICKAXE) {
             event.setCancelled(true);
         } else if (type == org.bukkit.Material.AMETHYST_SHARD) {
+            event.setCancelled(true); // Всегда отменяем, чтобы реальный предмет не выпал
+            
             if (phase.equals("CRYSTALS_COLLECTED")) {
-                event.setCancelled(true);
                 player.sendMessage(org.bukkit.ChatColor.RED + "Кирка сломана! Если выбросить кристаллы, тебе нечем будет их добыть заново.");
+            } else if (phase.equals("MINE_CRYSTALS")) {
+                plugin.getCrystalManager().throwCrystal(player);
             }
         }
     }
-    
-    // Теперь обработка электро руды идет через throwCrystal(player) в блоке выше,
-    // handleDrop больше не существует.
-
 }
 
 // ==============================

@@ -202,7 +202,12 @@ public class CrystalManager {
         
         // Добыли! (Один реальный слом блока = 1 руда)
         myMined.add(target);
-        plugin.getPacketManager().setBlockLocal(player, target, Material.AIR);
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                plugin.getPacketManager().setBlockLocal(player, target, Material.AIR);
+            }
+        }.runTaskLater(plugin, 1L);
         
         org.bukkit.inventory.meta.ItemMeta rawMeta = hand.getItemMeta();
         if (rawMeta instanceof org.bukkit.inventory.meta.Damageable) {
